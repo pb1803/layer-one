@@ -234,3 +234,6 @@
 .browser-menu-item[data-disabled]{opacity:.35;cursor:default}
 
 .confirm-content{padding:15px 20px 20px;font-size:12px;color:var(--muted);line-height:1.6}.confirm-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.confirm-actions button{padding:10px 15px;border:1px solid var(--border);border-radius:8px;background:var(--surface-muted);color:var(--text);font-size:11px}.confirm-actions button.danger{background:#c6504c;color:#fff;border-color:#c6504c}
+
+.browser-v2 .tab.dragging{opacity:.56;transform:scale(.97)}
+.browser-v2 .tab[draggable="true"]{cursor:grab}.browser-v2 .tab[draggable="true"]:active{cursor:grabbing}

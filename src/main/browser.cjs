@@ -46,7 +46,7 @@ const allowedCommands = new Set([
   'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
   'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
   'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details',
-  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page'
+  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -214,6 +214,14 @@ function attachBrowser(tab) {
       event.preventDefault(); closeTab(tab.id);
     } else if (key === 'r') {
       event.preventDefault(); wc.reload();
+    } else if (key === 'k') {
+      event.preventDefault();
+      windowRef?.webContents.send('layer-one:show-command');
+      windowRef?.webContents.focus();
+    } else if (key === 'h') {
+      event.preventDefault();setPanel('history');
+    } else if (key === 'j') {
+      event.preventDefault();setPanel('downloads');
     } else if (key === 'f') {
       event.preventDefault();
       windowRef?.webContents.send('layer-one:show-find');
@@ -300,6 +308,15 @@ function activateTab(id) {
   saveSession();
   void configureInspection();
   broadcast();
+}
+function reorderTab(fromId,toId){
+  if(!safeId(fromId)||!safeId(toId)||fromId===toId)return;
+  const from=tabs.findIndex(t=>t.id===fromId);
+  const to=tabs.findIndex(t=>t.id===toId);
+  if(from<0||to<0)return;
+  const [tab]=tabs.splice(from,1);
+  tabs.splice(to,0,tab);
+  saveSession();broadcast();
 }
 function reopenClosedTab(){
   const url=recentlyClosed.pop();
@@ -399,6 +416,7 @@ async function dispatch(command, payload = {}) {
     case 'new-tab': createTab(); break;
     case 'duplicate-tab': if(tab && /^https?:\/\//.test(tab.url))createTab(tab.url);break;
     case 'reopen-closed-tab':reopenClosedTab();break;
+    case 'reorder-tab':reorderTab(safeId(payload.fromId),safeId(payload.toId));break;
     case 'toggle-mute': if(tab?.view){
       const wc=tab.view.webContents;wc.setAudioMuted(!wc.isAudioMuted());break;
     }break;

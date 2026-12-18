@@ -47,13 +47,14 @@ type CommandName =
   | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory'
   | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report'
   | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details'
-  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page';
+  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
   onState: (callback: (state: BrowserState) => void) => () => void;
   onFocusAddress: (callback: () => void) => () => void;
   onShowFind: (callback: () => void) => () => void;
+  onShowCommand: (callback: () => void) => () => void;
 }
 declare global { interface Window { layerOne: Bridge } }
 
@@ -231,6 +232,7 @@ export default function App() {
   const [findOpen,setFindOpen]=useState(false);
   const [findQuery,setFindQuery]=useState('');
   const [omniboxSelected,setOmniboxSelected]=useState(0);
+  const [dragTab,setDragTab]=useState<number|null>(null);
   const [toolMessage,setToolMessage]=useState<string|null>(null);
   const addressRef=useRef<HTMLInputElement>(null);
   const findRef=useRef<HTMLInputElement>(null);
@@ -254,8 +256,9 @@ export default function App() {
     const off=window.layerOne.onState(setState);
     const offAddress=window.layerOne.onFocusAddress(()=>{addressRef.current?.focus();addressRef.current?.select();});
     const offFind=window.layerOne.onShowFind(()=>setFindOpen(true));
+    const offCommand=window.layerOne.onShowCommand(()=>setPaletteOpen(true));
     void window.layerOne.getState().then(next=>{setState(next);setReady(true);}).catch(error=>{setReady(true);setToolMessage(String(error));});
-    return ()=>{off();offAddress();offFind();};
+    return ()=>{off();offAddress();offFind();offCommand();};
   },[]);
   useEffect(()=>{if(!focused)setAddress(isHome?'':active?.url||'');},[active?.id,active?.url,isHome,focused]);
   useEffect(()=>{if(findOpen)findRef.current?.focus();},[findOpen]);
@@ -332,8 +335,12 @@ export default function App() {
      <div className="tab-row">
       <button className="brand-mark" onClick={()=>run('home')} aria-label="Layer One start page" title="New tab"><span className="brand-symbol">L<span>1</span></span></button>
       <div className="tab-strip" role="tablist" aria-label="Open browser tabs">
-       {!ready?<><Skeleton width={155} height={33}/><Skeleton width={138} height={33}/></>:state.tabs.map(tab=><div key={tab.id} role="tab"
-        aria-selected={tab.id===state.activeId} className={'tab '+(tab.id===state.activeId?'selected':'')}>
+       {!ready?<><Skeleton width={155} height={33}/><Skeleton width={138} height={33}/></>:state.tabs.map(tab=><div key={tab.id} role="tab" draggable
+        onDragStart={event=>{setDragTab(tab.id);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(tab.id));}}
+        onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move';}}
+        onDrop={event=>{event.preventDefault();if(dragTab&&dragTab!==tab.id)run('reorder-tab',{fromId:dragTab,toId:tab.id});setDragTab(null);}}
+        onDragEnd={()=>setDragTab(null)}
+        aria-selected={tab.id===state.activeId} className={'tab '+(tab.id===state.activeId?'selected':'')+(dragTab===tab.id?' dragging':'')}>
          <button className="tab-activate" onClick={()=>run('activate-tab',{id:tab.id})} title={tab.title||tab.url}>
           {tab.loading?<LoaderCircle size={14} className="spin"/>:tab.url==='layerone://newtab'?<PanelsTopLeft size={14}/>:<Globe2 size={14}/>}
           <span className="tab-title">{tab.title||'New tab'}</span>
