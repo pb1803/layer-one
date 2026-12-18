@@ -168,7 +168,7 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
   const icon = {network:<Activity size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
   return <aside className="engineer-panel" aria-label={name}>
     <div className="side-head">
-      <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':'Stored locally on this device'}</small></div>
+      <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':state.panel==='experiments'?'Compare real page loads':state.panel==='os'?'Live process data and interactive simulations':'Stored locally on this device'}</small></div>
       <button className="icon-button" title="Close panel" onClick={()=>command('open-panel',{name:null})}><PanelRightClose size={18}/></button>
     </div>
     <div className="side-scroll">

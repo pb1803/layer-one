@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity, Cpu, HardDrive, Layers, Play, Rows3, Settings2 } from 'lucide-react';
 
 export type ProcessMetric = {pid:number;type:string;serviceName:string|null;cpuPercent:number|null;memoryBytes:number|null};
@@ -28,6 +28,18 @@ function parseJobs(input:string){
 function parsePages(input:string){
   return input.trim().split(/[\s,]+/).map(Number);
 }
+function MetricTrend({values,label,unit}: {values:number[];label:string;unit:string}) {
+  const max=Math.max(1,...values);
+  const points=values.length===1?[{x:0,y:40},{x:120,y:40}]:
+    values.map((value,index)=>({x:(index/(values.length-1))*120,y:40-(value/max)*35}));
+  const path=points.map(point=>point.x.toFixed(2)+','+point.y.toFixed(2)).join(' ');
+  return <div className="metric-trend">
+    <div><strong>{label}</strong><span>Last {values.length} samples · {unit}</span></div>
+    <svg viewBox="0 0 120 45" preserveAspectRatio="none" role="img" aria-label={label+' sparkline'}>
+      <polyline points={path} fill="none" stroke="#3d7ad5" strokeWidth="2" strokeLinejoin="round"/>
+    </svg>
+  </div>;
+}
 const labels:Record<string,string>={fcfs:'First-Come, First-Served',sjf:'Shortest Job First',srtf:'Shortest Remaining Time First',rr:'Round Robin',priority:'Non-preemptive priority'};
 export function OsPanel({metrics,result,runScheduler,runMemory}:{
   metrics:ProcessMetric[];result:LabResult;
@@ -43,6 +55,14 @@ export function OsPanel({metrics,result,runScheduler,runMemory}:{
   const [replacement,setReplacement]=useState('lru');
   const [error,setError]=useState<string|null>(null);
   const totalMemory=useMemo(()=>metrics.reduce((s,m)=>s+(m.memoryBytes||0),0),[metrics]);
+  const [samples,setSamples]=useState<{cpu:number;memory:number}[]>([]);
+  useEffect(()=>{
+    if (!metrics.length) return;
+    setSamples(previous=>[...previous.slice(-39),{
+      cpu:metrics.reduce((sum,m)=>sum+(m.cpuPercent||0),0),
+      memory:metrics.reduce((sum,m)=>sum+(m.memoryBytes||0),0)/1048576
+    }]);
+  },[metrics]);
   const fmtMemory=(n:number)=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB';
   const onSchedule=()=>{try{setError(null);runScheduler(parseJobs(jobs),algorithm,quantum);}catch(e){setError(String(e));}};
   const onMemory=()=>{try{setError(null);runMemory(parsePages(pages),capacity,replacement);}catch(e){setError(String(e));}};
@@ -61,6 +81,10 @@ export function OsPanel({metrics,result,runScheduler,runMemory}:{
         <div><strong>{metrics.reduce((s,m)=>s+(m.cpuPercent||0),0).toFixed(1)}%</strong><span>CPU total*</span></div>
       </div>
       <p className="exp-footnote">Measured from Electron/Chromium every 1.5 seconds. CPU percentages are interval samples and may exceed 100% across processes/cores; working-set measurements may double-count shared pages.</p>
+      {samples.length>1&&<div className="metric-trends">
+        <MetricTrend values={samples.map(s=>s.cpu)} label="CPU usage trend" unit="% across app processes"/>
+        <MetricTrend values={samples.map(s=>s.memory)} label="Working-set trend" unit="MB across app processes"/>
+      </div>}
       <div className="process-table">
         <div className="process-table-header"><span>Process / PID</span><span>CPU %</span><span>Memory</span></div>
         {metrics.map((m,i)=><div key={m.pid+'-'+i} className="process-row">
