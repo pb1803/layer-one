@@ -65,6 +65,24 @@ function attachBrowser(tab) {
   } });
   tab.view = view;
   const wc = view.webContents;
+  wc.on('before-input-event', (event, input) => {
+    if (!(input.control || input.meta) || input.type !== 'keyDown') return;
+    const key = input.key.toLowerCase();
+    if (key === 'l') {
+      event.preventDefault();
+      windowRef?.webContents.focus();
+      windowRef?.webContents.send('layer-one:focus-address');
+    } else if (key === 't') {
+      event.preventDefault();
+      createTab();
+    } else if (key === 'w') {
+      event.preventDefault();
+      closeTab(tab.id);
+    } else if (key === 'r') {
+      event.preventDefault();
+      wc.reload();
+    }
+  });
   wc.setWindowOpenHandler(({ url }) => {
     const parsed = parseAddress(url);
     if (parsed.kind === 'url') createTab(parsed.url);
