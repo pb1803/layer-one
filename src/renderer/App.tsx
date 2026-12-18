@@ -88,7 +88,7 @@ function networkExplanation(item: NetworkRecord) {
   if (item.type === 'XHR' || item.type === 'Fetch') return 'This request was initiated by application code to exchange data with a server.';
   return 'A Chromium-observed request. Its timing and size come from the DevTools Protocol, not a simulation.';
 }
-function NetworkPanel({ items, clear }: { items: NetworkRecord[]; clear: () => void }) {
+function NetworkPanel({ items, clear, loading }: { items: NetworkRecord[]; clear: () => void; loading:boolean }) {
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const filtered = useMemo(() => items.filter(i =>
@@ -110,7 +110,7 @@ function NetworkPanel({ items, clear }: { items: NetworkRecord[]; clear: () => v
         <div className="filter-wrap"><ListFilter size={14}/><input placeholder="Filter requests" value={filter} onChange={e => setFilter(e.target.value)}/></div>
         <button className="icon-button" title="Clear requests" aria-label="Clear requests" onClick={clear}><Trash2 size={15}/></button>
       </div>
-      {items.length === 0 ? <div className="panel-empty"><Activity size={25}/>
+      {items.length === 0 && loading ? <div className="query-skeleton"><Skeleton height={15} width="42%"/>{Array.from({length:6},(_,i)=><div key={i}><Skeleton height={16} width="55%"/><Skeleton height={12} width="16%"/><Skeleton height={12} width="19%"/></div>)}</div> : items.length === 0 ? <div className="panel-empty"><Activity size={25}/>
         <strong>No captured requests yet</strong><span>Reload the active webpage while Network X-Ray is open.</span></div> :
         <div className="network-list">
           <div className="network-header"><span>Request</span><span>Status</span><span>Time</span></div>
@@ -189,7 +189,7 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
     </div>
     <div className="side-scroll">
       {state.panel==='network'
-        ? <NetworkPanel items={state.network} clear={()=>command('clear-network')}/>
+        ? <NetworkPanel items={state.network} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
         : state.panel==='experiments'
         ? <ExperimentsPanel experiment={state.experiment} history={state.experimentHistory}
             hasWebpage={Boolean(state.tabs.find(tab=>tab.id===state.activeId && /^https?:\/\//.test(tab.url)))}

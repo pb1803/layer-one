@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import {Skeleton} from './ui/Primitives';
 import { Activity, Cpu, HardDrive, Layers, Play, Rows3, Settings2 } from 'lucide-react';
 
 export type ProcessMetric = {pid:number;type:string;serviceName:string|null;cpuPercent:number|null;memoryBytes:number|null};
@@ -93,7 +94,7 @@ export function OsPanel({metrics,result,runScheduler,runMemory}:{
           <b>{m.memoryBytes===null?'—':fmtMemory(m.memoryBytes)}</b>
         </div>)}
       </div>
-      {metrics.length===0&&<p className="subtle-info">Process telemetry unavailable on this platform or not sampled yet.</p>}
+      {metrics.length===0&&<div className="query-skeleton"><Skeleton height={14} width="60%"/>{Array.from({length:5},(_,i)=><div key={i}><Skeleton height={14} width="45%"/><Skeleton height={12} width="19%"/><Skeleton height={12} width="19%"/></div>)}</div>}
     </>}
     {tab==='scheduler'&&<>
       <p className="lab-copy">Our own deterministic CPU scheduling simulator. Each line defines <strong>arrival time, burst length, priority</strong>. A lower priority number runs first.</p>

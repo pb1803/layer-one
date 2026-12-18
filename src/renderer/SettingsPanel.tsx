@@ -1,11 +1,12 @@
 import {useState} from 'react';
 import {AlertTriangle,Shield,SlidersHorizontal,Trash2,Monitor,Search,ZoomIn,Info} from 'lucide-react';
-import {SurfaceSection,Toggle} from './ui/Primitives';
+import {SurfaceSection,Toggle,Modal} from './ui/Primitives';
 export type Preferences={theme:'light'|'dark'|'system';searchEngine:'google'|'duckduckgo'|'bing';restoreTabs:boolean;showBookmarksBar:boolean;compactTabs:boolean;zoomFactor:number};
 export function SettingsPanel({preferences,onChange,onClear,version}:{
  preferences:Preferences;onChange:(updates:Partial<Preferences>)=>void;onClear:(kinds:string[])=>void;version:string;
 }){
  const [selected,setSelected]=useState<string[]>([]);
+ const [confirmClear,setConfirmClear]=useState(false);
  const toggle=(name:string)=>setSelected(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name]);
  return <div className="side-section settings-page">
    <div className="lab-intro"><span className="lab-logo"><SlidersHorizontal size={21}/></span><div><strong>Browser settings</strong><small>Simple controls. Local-first defaults.</small></div></div>
@@ -30,7 +31,14 @@ export function SettingsPanel({preferences,onChange,onClear,version}:{
    <SurfaceSection title="Privacy and data" description="Choose exactly which browser data to clear.">
      <div className="settings-checks">{[['history','Browsing history'],['cache','Cached website resources'],['cookies','Cookies and local site storage']].map(([value,label])=>
        <label key={value}><input type="checkbox" checked={selected.includes(value)} onChange={()=>toggle(value)}/>{label}</label>)}</div>
-     <button className="settings-danger" disabled={!selected.length} onClick={()=>{if(window.confirm('Clear selected browsing data? This cannot be undone.')){onClear(selected);setSelected([]);}}}><Trash2 size={15}/> Clear selected data</button>
+     <button className="settings-danger" disabled={!selected.length} onClick={()=>setConfirmClear(true)}><Trash2 size={15}/> Clear selected data</button>
+     <Modal open={confirmClear} onOpenChange={setConfirmClear} title="Clear browsing data?" description="This action cannot be undone.">
+       <div className="confirm-content"><p>You selected {selected.length} category{selected.length!==1?'ies':'y'} of browser data. Bookmarks and reports will not be deleted.</p>
+         <div className="confirm-actions"><button onClick={()=>setConfirmClear(false)}>Cancel</button>
+           <button className="danger" onClick={()=>{onClear(selected);setSelected([]);setConfirmClear(false);}}>Clear selected data</button>
+         </div>
+       </div>
+     </Modal>
      <div className="privacy-note"><Shield size={14}/> Site permissions remain denied by default in this alpha.</div>
    </SurfaceSection>
    <SurfaceSection title="About Layer One">
