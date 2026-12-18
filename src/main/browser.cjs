@@ -277,7 +277,7 @@ async function launchExperiment(mode,profile) {
       async configure({cacheDisabled,profile:networkProfile}){
         if (wc.isDestroyed()) throw Error('Tab was closed');
         await debuggerApi.sendCommand('Network.setCacheDisabled',{cacheDisabled});
-        await debuggerApi.sendCommand('Network.emulateNetworkConditions',PROFILES[networkProfile]);
+        await debuggerApi.sendCommand('Network.emulateNetworkConditions',{offline:PROFILES[networkProfile].offline,latency:PROFILES[networkProfile].latency,downloadThroughput:PROFILES[networkProfile].downloadThroughput,uploadThroughput:PROFILES[networkProfile].uploadThroughput});
       },
       async measure({ignoreCache,timeoutMs}){
         if (wc.isDestroyed() || tab.url !== originalUrl || tab.id !== activeId) throw Error('Tab changed during experiment');
@@ -291,7 +291,7 @@ async function launchExperiment(mode,profile) {
       async reset(){
         if (!wc.isDestroyed() && debuggerApi.isAttached()){
           try{await debuggerApi.sendCommand('Network.setCacheDisabled',{cacheDisabled:false});}catch{}
-          try{await debuggerApi.sendCommand('Network.emulateNetworkConditions',PROFILES.normal);}catch{}
+          try{await debuggerApi.sendCommand('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});}catch{}
         }
       }
     };
