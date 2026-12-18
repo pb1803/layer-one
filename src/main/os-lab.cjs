@@ -26,9 +26,9 @@ function schedule(input,algorithm='fcfs',quantum=2){
   const total=jobs.reduce((s,j)=>s+j.burst,0);
   if(total>1600)throw Error('Total burst exceeds safe limit');
   const rrQueue=[],enqueued=new Set();
-  const enqueueReady=()=>{
+  const enqueueReady=(excludeId=null)=>{
     for(const j of jobs){
-      if(j.remaining>0 && j.arrival<=time && !enqueued.has(j.id)){
+      if(j.remaining>0 && j.arrival<=time && j.id!==excludeId && !enqueued.has(j.id)){
         rrQueue.push(j);enqueued.add(j.id);
       }
     }
@@ -63,7 +63,7 @@ function schedule(input,algorithm='fcfs',quantum=2){
     if(chosen.remaining===0){chosen.completion=time;finished++;}
     if(algorithm==='rr'){
       // New arrivals are inserted ahead of a requeued quantum-expired process.
-      enqueueReady();
+      enqueueReady(chosen.id);
       if(chosen.remaining>0){rrQueue.push(chosen);enqueued.add(chosen.id);}
     }
   }
