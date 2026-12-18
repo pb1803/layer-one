@@ -262,6 +262,7 @@ export default function App() {
   },[]);
   useEffect(()=>{if(!focused)setAddress(isHome?'':active?.url||'');},[active?.id,active?.url,isHome,focused]);
   useEffect(()=>{if(findOpen)findRef.current?.focus();},[findOpen]);
+  useEffect(()=>{document.documentElement.dataset.platform=/Windows/i.test(navigator.userAgent)?'win':'other';},[]);
   useEffect(()=>{
     if(theme!=='system'){document.documentElement.dataset.theme=theme;return;}
     const media=window.matchMedia('(prefers-color-scheme: dark)');

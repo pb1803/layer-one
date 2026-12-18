@@ -237,3 +237,17 @@
 
 .browser-v2 .tab.dragging{opacity:.56;transform:scale(.97)}
 .browser-v2 .tab[draggable="true"]{cursor:grab}.browser-v2 .tab[draggable="true"]:active{cursor:grabbing}
+
+/* Windows titlebar overlay integrates with browser tabs, like Edge and Chrome. */
+:root[data-platform="win"] .browser-v2 .tab-row{
+  padding-right:153px;
+  -webkit-app-region:drag;
+}
+:root[data-platform="win"] .browser-v2 .tab-row button,
+:root[data-platform="win"] .browser-v2 .tab-strip,
+:root[data-platform="win"] .browser-v2 .chrome-right,
+:root[data-platform="win"] .browser-v2 .brand-mark{
+  -webkit-app-region:no-drag;
+}
+:root[data-platform="win"] .browser-v2 .tab-strip{max-width:calc(100vw - 350px)}
+:root[data-platform="win"][data-theme="dark"] .browser-v2 .tab-row{background:var(--chrome)}

@@ -577,6 +577,7 @@ function createWindow() {
   windowRef = new BrowserWindow({
     width: 1380, height: 880, minWidth: 760, minHeight: 500,
     backgroundColor: '#f6f8fc', title: 'Layer One', autoHideMenuBar: true,
+    ...(process.platform==='win32' ? {titleBarStyle:'hidden',titleBarOverlay:{color:'#eef1f7',symbolColor:'#506181',height:46}} : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
