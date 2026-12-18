@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import {IconAction,Skeleton,Menu} from './ui/Primitives';
+import {CommandMenu} from './CommandMenu';
+import {NewTabPage} from './NewTabPage';
+import {SettingsPanel, type Preferences} from './SettingsPanel';
+const TooltipProvider=Tooltip.Provider;
 import { ExperimentsPanel, type Comparison, type ExperimentState } from './ExperimentsPanel';
 import { OsPanel, type LabResult, type ProcessMetric } from './OsPanel';
 import { SqlPanel, type SqlState } from './SqlPanel';
@@ -6,11 +12,12 @@ import { WorkspacePanel, type SavedReport } from './WorkspacePanel';
 import {
   ArrowLeft, ArrowRight, RotateCw, X, Plus, Search, Globe2, House, LockKeyhole,
   Code2, Command, AlertCircle, LoaderCircle, Star, History,
-  Download, Trash2, ExternalLink, Activity, Bookmark, PanelRightClose,
-  ArrowUpRight, Database, ListFilter, FlaskConical, Cpu, FileText
+  Download, Trash2, Activity, Bookmark, PanelRightClose,
+  ArrowUpRight, Database, ListFilter, FlaskConical, Cpu, FileText,
+  PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp
 } from 'lucide-react';
 
-type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null };
+type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number };
 type BookmarkRecord = { url: string; title: string; added_at: number };
 type VisitRecord = { id: number; url: string; title: string; visited_at: number };
 type DownloadRecord = { id: number; filename: string; url: string; state: string; recorded_at: number };
@@ -20,7 +27,7 @@ type NetworkRecord = {
   size: number; durationMs: number | null; state: string; headers: Record<string,string>;
   error?: string; redirectCount: number;
 };
-type PanelName = 'network' | 'experiments' | 'os' | 'sql' | 'workspace' | 'bookmarks' | 'history' | 'downloads' | null;
+type PanelName = 'network' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
 type BrowserState = {
   tabs: BrowserTab[]; activeId: number | null; panel: PanelName;
   bookmarks: BookmarkRecord[]; history: VisitRecord[]; downloads: DownloadRecord[];
@@ -28,18 +35,23 @@ type BrowserState = {
   experiment: ExperimentState; experimentHistory: Comparison[];
   osMetrics: ProcessMetric[]; osLabResult: LabResult;
   sqlState: SqlState; reports: SavedReport[];
+  preferences:Preferences;findState:{visible:boolean;query:string;matches:number;active:number};
+  currentDownload:{filename:string;percent:number;state:string}|null;
+  browserInfo:{version:string;engine:string;electron:string};
 };
 type CommandName =
   | 'new-tab' | 'close-tab' | 'activate-tab' | 'navigate' | 'back' | 'forward'
   | 'reload' | 'stop' | 'home' | 'toggle-devtools' | 'toggle-bookmark'
   | 'delete-bookmark' | 'clear-history' | 'open-panel' | 'clear-network'
   | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory'
-  | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report';
+  | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report'
+  | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
   onState: (callback: (state: BrowserState) => void) => () => void;
   onFocusAddress: (callback: () => void) => () => void;
+  onShowFind: (callback: () => void) => () => void;
 }
 declare global { interface Window { layerOne: Bridge } }
 
@@ -47,14 +59,11 @@ const empty: BrowserState = {
   tabs: [], activeId: null, panel: null, bookmarks: [], history: [], downloads: [], network: [],
   experiment: { status:'idle', mode:null, profile:null, message:null, error:null, result:null },
   experimentHistory: [], osMetrics: [], osLabResult: null,
-  sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[]
+  sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
+  preferences:{theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,compactTabs:false,zoomFactor:1},
+  findState:{visible:false,query:'',matches:0,active:0},currentDownload:null,
+  browserInfo:{version:'1.0.0-alpha.2',engine:'Chromium',electron:'Electron'}
 };
-const suggestions = [
-  { label: 'GitHub', url: 'https://github.com', mark: 'GH' },
-  { label: 'MDN Web Docs', url: 'https://developer.mozilla.org', mark: 'MDN' },
-  { label: 'Wikipedia', url: 'https://wikipedia.org', mark: 'W' },
-  { label: 'Example domain', url: 'https://example.com', mark: 'EX' }
-];
 function formatBytes(n: number) {
   return n >= 1024 * 1024 ? (n / 1048576).toFixed(1) + ' MB'
     : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : n + ' B';
@@ -169,8 +178,8 @@ function SavedPanel({ state, command }: { state: BrowserState; command: (name: C
 }
 function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName,payload?:Record<string,unknown>)=>void}) {
   if (!state.panel) return null;
-  const name = {network:'Network X-Ray',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
-  const icon = {network:<Activity size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
+  const name = {network:'Network X-Ray',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
+  const icon = {network:<Activity size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
   return <aside className="engineer-panel" aria-label={name}>
     <div className="side-head">
       <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':state.panel==='experiments'?'Compare real page loads':state.panel==='os'?'Live process data and interactive simulations':'Stored locally on this device'}</small></div>
@@ -201,127 +210,216 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
             save={(kind,title,notes,data)=>command('save-report',{report:{kind,title,notes,data}})}
             remove={id=>command('delete-report',{id})}
             exportFile={id=>command('export-report',{id})}/>
+        : state.panel==='settings'
+        ? <SettingsPanel preferences={state.preferences} version={state.browserInfo.version}
+            onChange={updates=>command('set-preferences',{updates})}
+            onClear={kinds=>command('clear-browsing-data',{kinds})}/>
         : <SavedPanel state={state} command={command}/>}
     </div>
   </aside>;
 }
 
-export default function App() {
-  const [state, setState] = useState<BrowserState>(empty);
-  const [address, setAddress] = useState('');
-  const [focused, setFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const active = state.tabs.find(tab => tab.id === state.activeId);
-  const isHome = !active || active.url === 'layerone://newtab';
-  const isBookmarked = Boolean(active && state.bookmarks.some(bookmark => bookmark.url === active.url));
-  const cmd = useCallback(async (name: CommandName, payload: Record<string, unknown> = {}) => {
-    try { setState(await window.layerOne.dispatch(name, payload)); }
-    catch (error) { console.error('Browser command failed:', error); }
-  }, []);
-  const run = (name: CommandName, payload: Record<string, unknown> = {}) => { void cmd(name,payload); };
 
-  useEffect(() => {
-    const off = window.layerOne.onState(setState);
-    const offFocus = window.layerOne.onFocusAddress(() => { inputRef.current?.focus(); inputRef.current?.select(); });
-    void window.layerOne.getState().then(setState);
-    return () => { off(); offFocus(); };
-  }, []);
-  useEffect(() => { if (!focused) setAddress(isHome ? '' : active?.url || ''); }, [active?.id, active?.url, focused, isHome]);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) {
-        if (event.key === 'Escape' && document.activeElement === inputRef.current) inputRef.current?.blur();
-        return;
-      }
-      const key = event.key.toLowerCase();
-      if (key === 'l') { event.preventDefault(); inputRef.current?.focus(); inputRef.current?.select(); }
-      else if (key === 't') { event.preventDefault(); void cmd('new-tab'); }
-      else if (key === 'w') { event.preventDefault(); void cmd('close-tab'); }
-      else if (key === 'r') { event.preventDefault(); void cmd('reload'); }
-      else if (key === 'd') { event.preventDefault(); void cmd('toggle-bookmark'); }
-      else if (key === 'h') { event.preventDefault(); void cmd('open-panel',{name:'history'}); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [cmd]);
-  const submit = (value: string) => {
-    if (!value.trim()) return;
-    inputRef.current?.blur();
-    void cmd('navigate', { input: value });
+export default function App() {
+  const [state,setState]=useState<BrowserState>(empty);
+  const [ready,setReady]=useState(false);
+  const [address,setAddress]=useState('');
+  const [focused,setFocused]=useState(false);
+  const [paletteOpen,setPaletteOpen]=useState(false);
+  const [findOpen,setFindOpen]=useState(false);
+  const [findQuery,setFindQuery]=useState('');
+  const [omniboxSelected,setOmniboxSelected]=useState(0);
+  const [toolMessage,setToolMessage]=useState<string|null>(null);
+  const addressRef=useRef<HTMLInputElement>(null);
+  const findRef=useRef<HTMLInputElement>(null);
+  const active=state.tabs.find(tab=>tab.id===state.activeId);
+  const isHome=!active||active.url==='layerone://newtab';
+  const prefs=state.preferences;
+  const isBookmarked=Boolean(active&&state.bookmarks.some(b=>b.url===active.url));
+  const theme=prefs.theme==='system'?'system':prefs.theme;
+  const onCommand=useCallback(async(name:CommandName,payload:Record<string,unknown>={})=>{
+    try{
+      const latest=await window.layerOne.dispatch(name,payload);
+      setState(latest);setToolMessage(null);
+    }catch(error){
+      const message=error instanceof Error?error.message:String(error);
+      setToolMessage(message);
+      console.error('Layer One command failed:',error);
+    }
+  },[]);
+  const run=(name:CommandName,payload:Record<string,unknown>={})=>{void onCommand(name,payload);};
+  useEffect(()=>{
+    const off=window.layerOne.onState(setState);
+    const offAddress=window.layerOne.onFocusAddress(()=>{addressRef.current?.focus();addressRef.current?.select();});
+    const offFind=window.layerOne.onShowFind(()=>setFindOpen(true));
+    void window.layerOne.getState().then(next=>{setState(next);setReady(true);}).catch(error=>{setReady(true);setToolMessage(String(error));});
+    return ()=>{off();offAddress();offFind();};
+  },[]);
+  useEffect(()=>{if(!focused)setAddress(isHome?'':active?.url||'');},[active?.id,active?.url,isHome,focused]);
+  useEffect(()=>{if(findOpen)findRef.current?.focus();},[findOpen]);
+  useEffect(()=>{
+    if(theme!=='system'){document.documentElement.dataset.theme=theme;return;}
+    const media=window.matchMedia('(prefers-color-scheme: dark)');
+    const update=()=>{document.documentElement.dataset.theme=media.matches?'dark':'light';};
+    update();media.addEventListener('change',update);
+    return ()=>media.removeEventListener('change',update);
+  },[theme]);
+  const suggestions=useMemo(()=>{
+    const q=address.trim().toLowerCase();
+    if(!q)return [];
+    const seen=new Set<string>();
+    const matches=[...state.bookmarks.map(b=>({url:b.url,title:b.title,kind:'Bookmark'})),...state.history.map(h=>({url:h.url,title:h.title,kind:'History'}))];
+    return matches.filter(x=>{
+      if(seen.has(x.url)||!(x.title+' '+x.url).toLowerCase().includes(q))return false;
+      seen.add(x.url);return true;
+    }).slice(0,5);
+  },[address,state.bookmarks,state.history]);
+  const submit=(value:string)=>{
+    if(!value.trim())return;
+    addressRef.current?.blur();
+    setFocused(false);
+    run('navigate',{input:value});
   };
-  return <div className={'app-shell '+(state.panel?'has-side-panel':'')}>
+  const performFind=(next=false,forward=true)=>{
+    run('find',{query:findQuery,next,forward});
+  };
+  const closeFind=()=>{setFindOpen(false);run('find',{close:true});};
+  useEffect(()=>{
+    const handler=(event:KeyboardEvent)=>{
+      const ctrl=event.ctrlKey||event.metaKey;
+      if(!ctrl){if(event.key==='Escape'){setPaletteOpen(false);setFocused(false);addressRef.current?.blur();}return;}
+      const key=event.key.toLowerCase();
+      if(key==='k'||key==='p'&&event.shiftKey){event.preventDefault();setPaletteOpen(true);}
+      else if(key==='l'){event.preventDefault();addressRef.current?.focus();addressRef.current?.select();}
+      else if(key==='t'){event.preventDefault();void onCommand('new-tab');}
+      else if(key==='w'){event.preventDefault();void onCommand('close-tab');}
+      else if(key==='r'){event.preventDefault();void onCommand('reload');}
+      else if(key==='f'){event.preventDefault();setFindOpen(true);}
+      else if(key==='d'){event.preventDefault();void onCommand('toggle-bookmark');}
+      else if(key==='h'){event.preventDefault();void onCommand('open-panel',{name:'history'});}
+      else if(key==='j'){event.preventDefault();void onCommand('open-panel',{name:'downloads'});}
+      else if(key==='='||key==='+'){event.preventDefault();void onCommand('zoom',{value:Math.min(2,+(prefs.zoomFactor+.1).toFixed(2))});}
+      else if(key==='-'){event.preventDefault();void onCommand('zoom',{value:Math.max(.5,+(prefs.zoomFactor-.1).toFixed(2))});}
+      else if(key==='0'){event.preventDefault();void onCommand('zoom',{value:1});}
+    };
+    document.addEventListener('keydown',handler);
+    return ()=>document.removeEventListener('keydown',handler);
+  },[onCommand,prefs.zoomFactor]);
+  const panelAction=(name:string)=>run('open-panel',{name});
+  const showStart=ready && isHome;
+  const appClass=['app-shell','browser-v2',state.panel?'has-side-panel':'',prefs.compactTabs?'compact-tabs':'',prefs.showBookmarksBar?'has-bookmarks-bar':''].filter(Boolean).join(' ');
+  const rail=[
+    {id:'network',name:'Network X-Ray',icon:<Activity size={19}/>},
+    {id:'experiments',name:'Network experiments',icon:<FlaskConical size={19}/>},
+    {id:'os',name:'OS Explorer',icon:<Cpu size={19}/>},
+    {id:'sql',name:'SQL Laboratory',icon:<Database size={19}/>},
+    {id:'workspace',name:'Engineering Workspace',icon:<FileText size={19}/>}
+  ];
+  return <TooltipProvider delayDuration={300}>
+   <div className={appClass}>
     <header className="browser-chrome">
-      <div className="tab-row">
-        <div className="brand-mark" aria-label="Layer One"><span className="brand-symbol">L<span>1</span></span></div>
-        <div className="tab-strip" role="tablist" aria-label="Browser tabs">
-          {state.tabs.map(tab => <div key={tab.id} role="tab" aria-selected={tab.id === state.activeId}
-            className={'tab '+(tab.id===state.activeId?'selected':'')}>
-            <button className="tab-activate" onClick={()=>run('activate-tab',{id:tab.id})}>
-              {tab.loading?<LoaderCircle size={14} className="spin"/>:<Globe2 size={14}/>}
-              <span className="tab-title">{tab.title || 'New tab'}</span>
-            </button>
-            <button className="tab-close" title="Close tab" aria-label={'Close '+tab.title} onClick={()=>run('close-tab',{id:tab.id})}><X size={13}/></button>
-          </div>)}
-        </div>
-        <button className="icon-button add-tab" onClick={()=>run('new-tab')} title="New tab (Ctrl+T)" aria-label="New tab"><Plus size={18}/></button>
-        <div className="window-label">LAYER ONE <span className="prealpha">ALPHA</span></div>
+     <div className="tab-row">
+      <button className="brand-mark" onClick={()=>run('home')} aria-label="Layer One start page" title="New tab"><span className="brand-symbol">L<span>1</span></span></button>
+      <div className="tab-strip" role="tablist" aria-label="Open browser tabs">
+       {!ready?<><Skeleton width={155} height={33}/><Skeleton width={138} height={33}/></>:state.tabs.map(tab=><div key={tab.id} role="tab"
+        aria-selected={tab.id===state.activeId} className={'tab '+(tab.id===state.activeId?'selected':'')}>
+         <button className="tab-activate" onClick={()=>run('activate-tab',{id:tab.id})} title={tab.title||tab.url}>
+          {tab.loading?<LoaderCircle size={14} className="spin"/>:tab.url==='layerone://newtab'?<PanelsTopLeft size={14}/>:<Globe2 size={14}/>}
+          <span className="tab-title">{tab.title||'New tab'}</span>
+          {tab.muted&&<VolumeX size={12}/>}
+         </button>
+         <button className="tab-close" onClick={()=>run('close-tab',{id:tab.id})} aria-label={'Close '+tab.title}><X size={13}/></button>
+       </div>)}
       </div>
-      <div className="nav-row">
-        <div className="nav-actions">
-          <button className="icon-button" disabled={!active?.canGoBack} title="Back" onClick={()=>run('back')}><ArrowLeft size={18}/></button>
-          <button className="icon-button" disabled={!active?.canGoForward} title="Forward" onClick={()=>run('forward')}><ArrowRight size={18}/></button>
-          <button className="icon-button" title={active?.loading?'Stop':'Reload'} onClick={()=>run(active?.loading?'stop':'reload')}>
-            {active?.loading?<X size={17}/>:<RotateCw size={17}/>}</button>
-          <button className="icon-button home-button" title="New tab" onClick={()=>run('home')}><House size={17}/></button>
-        </div>
-        <form className={'address-bar '+(focused?'is-focused':'')} onSubmit={event=>{event.preventDefault();submit(address);}}>
-          {isHome?<Search size={16} className="address-icon"/>:
-            active?.url.startsWith('https:')?<LockKeyhole size={15} className="secure-icon"/>:
-            <Globe2 size={16} className="address-icon"/>}
-          <input ref={inputRef} aria-label="Search or enter address" spellCheck={false}
-            placeholder="Search Google or enter a URL" value={address} onFocus={()=>setFocused(true)}
-            onBlur={()=>setFocused(false)} onChange={event=>setAddress(event.target.value)}/>
-          {!isHome && <button type="button" className={'bookmark-toggle '+(isBookmarked?'bookmarked':'')}
-            aria-label={isBookmarked?'Remove bookmark':'Bookmark this page'} title="Bookmark this page (Ctrl+D)"
-            onClick={()=>run('toggle-bookmark')}><Star size={17} fill={isBookmarked?'currentColor':'none'}/></button>}
-          <span className="shortcut">Ctrl L</span>
-        </form>
-        <div className="nav-end">
-          <button className={'engineer-toggle '+(state.panel==='network'?'active':'')}
-            title="Network X-Ray (live Chromium requests)" onClick={()=>run('open-panel',{name:'network'})}>
-            <Activity size={16}/><span>Engineer</span></button>
-          <button className={'icon-button '+(state.panel==='experiments'?'active':'')} title="Network Experiment Lab" onClick={()=>run('open-panel',{name:'experiments'})}><FlaskConical size={17}/></button>
-          <button className={'icon-button '+(state.panel==='os'?'active':'')} title="OS Explorer" onClick={()=>run('open-panel',{name:'os'})}><Cpu size={17}/></button>
-          <button className={'icon-button '+(state.panel==='sql'?'active':'')} title="SQL Laboratory" onClick={()=>run('open-panel',{name:'sql'})}><Database size={17}/></button>
-          <button className={'icon-button '+(state.panel==='workspace'?'active':'')} title="Engineering Workspace" onClick={()=>run('open-panel',{name:'workspace'})}><FileText size={17}/></button>
-          <button className={'icon-button '+(state.panel==='bookmarks'?'active':'')} title="Bookmarks" onClick={()=>run('open-panel',{name:'bookmarks'})}><Bookmark size={17}/></button>
-          <button className={'icon-button '+(state.panel==='history'?'active':'')} title="History (Ctrl+H)" onClick={()=>run('open-panel',{name:'history'})}><History size={17}/></button>
-          <button className={'icon-button '+(state.panel==='downloads'?'active':'')} title="Downloads" onClick={()=>run('open-panel',{name:'downloads'})}><Download size={17}/></button>
-          <button className="icon-button devtools-button" title="Open Chromium DevTools" onClick={()=>run('toggle-devtools')}><Code2 size={18}/></button>
-        </div>
+      <IconAction className="add-tab" label="New tab · Ctrl T" onClick={()=>run('new-tab')}><Plus size={18}/></IconAction>
+      <div className="chrome-right"><span className="release-pill">ALPHA 2</span>
+       <IconAction label="Quick commands · Ctrl K" onClick={()=>setPaletteOpen(true)}><Command size={18}/></IconAction>
       </div>
+     </div>
+     <div className="nav-row">
+      <div className="nav-actions">
+       <IconAction label="Back · Alt Left" disabled={!active?.canGoBack} onClick={()=>run('back')}><ArrowLeft size={19}/></IconAction>
+       <IconAction label="Forward · Alt Right" disabled={!active?.canGoForward} onClick={()=>run('forward')}><ArrowRight size={19}/></IconAction>
+       <IconAction label={active?.loading?'Stop loading':'Reload · Ctrl R'} onClick={()=>run(active?.loading?'stop':'reload')}>{active?.loading?<X size={18}/>:<RotateCw size={18}/>}</IconAction>
+       <IconAction label="New tab page" onClick={()=>run('home')}><House size={17}/></IconAction>
+      </div>
+      <div className={'omnibox-wrap '+(focused?'active':'')}>
+       <form className="address-bar" onSubmit={event=>{event.preventDefault();submit(suggestions.length&&omniboxSelected>=0&&omniboxSelected<suggestions.length?suggestions[omniboxSelected].url:address);}}>
+        {isHome?<Search size={16} className="address-icon"/>:active?.url.startsWith('https:')?<LockKeyhole size={15} className="secure-icon"/>:<Globe2 size={16} className="address-icon"/>}
+        <input ref={addressRef} aria-label="Search or enter website address" spellCheck={false} placeholder="Search or enter a web address"
+         value={address} onFocus={()=>{setFocused(true);setOmniboxSelected(-1);}} onBlur={()=>setTimeout(()=>setFocused(false),140)}
+         onChange={event=>{setAddress(event.target.value);setOmniboxSelected(-1);}}
+         onKeyDown={event=>{
+          if(event.key==='ArrowDown'){event.preventDefault();setOmniboxSelected(x=>Math.min(suggestions.length-1,x+1));}
+          if(event.key==='ArrowUp'){event.preventDefault();setOmniboxSelected(x=>Math.max(-1,x-1));}
+          if(event.key==='Escape'){setFocused(false);addressRef.current?.blur();}
+         }}/>
+        {!isHome&&<button className={'bookmark-toggle '+(isBookmarked?'bookmarked':'')} type="button" title="Bookmark this page · Ctrl D"
+          onClick={()=>run('toggle-bookmark')}><Star size={17} fill={isBookmarked?'currentColor':'none'}/></button>}
+        <kbd className="omnibox-shortcut">CTRL L</kbd>
+       </form>
+       {focused&&suggestions.length>0&&<div className="omnibox-results">
+        <div className="omnibox-results-head">SUGGESTED PAGES</div>
+        {suggestions.map((item,i)=><button key={item.url} className={'omnibox-result '+(omniboxSelected===i?'selected':'')}
+          onMouseDown={event=>{event.preventDefault();submit(item.url);}}><Globe2 size={15}/>
+          <span><strong>{item.title}</strong><small>{item.url}</small></span><em>{item.kind}</em>
+        </button>)}
+       </div>}
+      </div>
+      <div className="nav-end">
+       <IconAction label="Find in page · Ctrl F" onClick={()=>setFindOpen(o=>!o)}><Search size={17}/></IconAction>
+       <IconAction label="Bookmarks" className={state.panel==='bookmarks'?'selected':''} onClick={()=>panelAction('bookmarks')}><Bookmark size={17}/></IconAction>
+       <IconAction label="Downloads · Ctrl J" className={state.panel==='downloads'?'selected':''} onClick={()=>panelAction('downloads')}><Download size={17}/></IconAction>
+       <Menu.Root><Menu.Trigger asChild><button className="chrome-more" aria-label="Browser menu" title="Browser menu"><MoreHorizontal size={20}/></button></Menu.Trigger>
+        <Menu.Portal><Menu.Content className="browser-menu" align="end" sideOffset={10}>
+         <div className="menu-title">LAYER ONE <span>Browser</span></div>
+         <Menu.Item onSelect={()=>setPaletteOpen(true)} className="browser-menu-item"><Command size={16}/> Command palette <kbd>Ctrl K</kbd></Menu.Item>
+         <Menu.Item onSelect={()=>run('duplicate-tab')} className="browser-menu-item"><Copy size={16}/> Duplicate tab</Menu.Item>
+         <Menu.Item onSelect={()=>run('toggle-mute')} className="browser-menu-item"><VolumeX size={16}/> {active?.muted?'Unmute':'Mute'} current tab</Menu.Item>
+         <Menu.Separator className="browser-menu-separator"/>
+         <Menu.Item onSelect={()=>panelAction('history')} className="browser-menu-item"><History size={16}/> History <kbd>Ctrl H</kbd></Menu.Item>
+         <Menu.Item onSelect={()=>panelAction('downloads')} className="browser-menu-item"><Download size={16}/> Downloads <kbd>Ctrl J</kbd></Menu.Item>
+         <Menu.Item onSelect={()=>panelAction('settings')} className="browser-menu-item"><Settings2 size={16}/> Settings</Menu.Item>
+         <Menu.Separator className="browser-menu-separator"/>
+         <div className="zoom-menu-row"><span>Page zoom</span>
+          <button onClick={()=>run('zoom',{value:Math.max(.5,+(prefs.zoomFactor-.1).toFixed(2))})}>−</button>
+          <strong>{Math.round(prefs.zoomFactor*100)}%</strong>
+          <button onClick={()=>run('zoom',{value:Math.min(2,+(prefs.zoomFactor+.1).toFixed(2))})}>+</button></div>
+         <Menu.Item onSelect={()=>run('toggle-devtools')} className="browser-menu-item"><Code2 size={16}/> Chromium DevTools</Menu.Item>
+        </Menu.Content></Menu.Portal>
+       </Menu.Root>
+      </div>
+     </div>
+     {prefs.showBookmarksBar&&<div className="bookmark-bar">
+       {state.bookmarks.length?state.bookmarks.slice(0,12).map(b=><button key={b.url} onClick={()=>submit(b.url)}><Bookmark size={12}/><span>{b.title}</span></button>):<span><Star size={13}/> Star a page to see it here.</span>}
+      </div>}
+     {active?.loading&&<div className="browser-loading-line" aria-label="Page loading"/>}
+     {findOpen&&<div className="find-popover"><Search size={15}/><input ref={findRef} placeholder="Find in page" value={findQuery} onChange={e=>{setFindQuery(e.target.value);run('find',{query:e.target.value});}}
+      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();performFind(true,!e.shiftKey);}if(e.key==='Escape')closeFind();}}/>
+      <small>{state.findState.matches>0?state.findState.active+'/'+state.findState.matches:'—'}</small>
+      <button onClick={()=>performFind(true,false)} aria-label="Previous match"><ChevronUp size={15}/></button>
+      <button onClick={()=>performFind(true,true)} aria-label="Next match"><ChevronDown size={15}/></button>
+      <button onClick={closeFind} aria-label="Close find"><X size={15}/></button></div>}
     </header>
-    {isHome && <main className="start-page">
-      <div className="hero">
-        <div className="hero-badge"><span className="badge-dot"/> THE BROWSER FOR CURIOUS MINDS</div>
-        <div className="hero-logo"><div className="hero-logo-icon">L<span>1</span></div></div>
-        <h1>Browse beyond <span>the surface.</span></h1>
-        <p>A real Chromium browser, built to explore the computer science behind the web.</p>
-        <form className="home-search" onSubmit={event=>{event.preventDefault();submit(address);}}>
-          <Search size={21}/>
-          <input aria-label="Search the web" placeholder="Search anything, or enter a website…" value={address}
-            onChange={event=>setAddress(event.target.value)}/>
-          <button type="submit">Explore <ArrowRight size={16}/></button>
-        </form>
-        <div className="quick-links">{suggestions.map(link=><button key={link.label} className="quick-link" onClick={()=>submit(link.url)}>
-          <span className="quick-icon">{link.mark}</span><span>{link.label}</span>
-        </button>)}</div>
-        <div className="feature-capsules"><span><Database size={14}/> Local SQLite</span><span><Activity size={14}/> Live Network X-Ray</span><span><ExternalLink size={14}/> Real Chromium</span></div>
-        {active?.error && <div className="error" role="alert"><AlertCircle size={16}/>{active.error}</div>}
-      </div>
-      <footer className="start-footer"><span><Command size={13}/> Ctrl+L to search · Ctrl+T for a new tab</span><span>Built on Chromium · Designed for engineers</span></footer>
-    </main>}
-    {!isHome && active?.error && <div className="error-toast" role="alert"><AlertCircle size={16}/>{active.error}</div>}
+    <aside className="browser-rail" aria-label="Engineering tools">
+     <div className="rail-items">
+       <IconAction label="New tab" className="rail-home" onClick={()=>run('home')}><House size={19}/></IconAction>
+       <div className="rail-rule"/>
+       {rail.map(item=><IconAction key={item.id} label={item.name} className={'rail-btn '+(state.panel===item.id?'active':'')} onClick={()=>panelAction(item.id)}>{item.icon}</IconAction>)}
+     </div>
+     <div className="rail-footer"><div className="rail-rule"/>
+       <IconAction label="History" className={state.panel==='history'?'active':''} onClick={()=>panelAction('history')}><History size={19}/></IconAction>
+       <IconAction label="Settings" className={state.panel==='settings'?'active':''} onClick={()=>panelAction('settings')}><Settings2 size={19}/></IconAction>
+     </div>
+    </aside>
+    {!ready?<div className="newtab-loading"><Skeleton width={185} height={14}/><Skeleton width="65%" height={48}/><Skeleton width="52%" height={18}/><Skeleton width="82%" height={58}/><div className="skel-inline">{Array.from({length:5},(_,i)=><Skeleton key={i} height={92}/>)}</div></div>:
+      showStart&&<NewTabPage ready={ready} navigate={submit} openPanel={panelAction} bookmarks={state.bookmarks}/>}
+    {active?.error&&<div className="error-toast" role="alert"><AlertCircle size={16}/><span>{active.error}</span><button onClick={()=>run('reload')}><RotateCw size={14}/></button></div>}
+    {toolMessage&&<div className="error-toast tool-error" role="alert"><AlertCircle size={16}/>{toolMessage}<button onClick={()=>setToolMessage(null)}><X size={14}/></button></div>}
+    {state.currentDownload?.state==='progressing'&&<div className="download-progress"><Download size={15}/><span>{state.currentDownload.filename}</span><b>{state.currentDownload.percent}%</b><div className="download-progress-track"><span style={{width:state.currentDownload.percent+'%'}}/></div></div>}
     <SidePanel state={state} command={run}/>
-  </div>;
+    <CommandMenu open={paletteOpen} onOpenChange={setPaletteOpen} onCommand={(name,payload)=>run(name as CommandName,payload)}
+      onNavigate={submit} history={state.history} bookmarks={state.bookmarks}/>
+   </div>
+  </TooltipProvider>;
 }
