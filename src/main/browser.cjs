@@ -8,12 +8,13 @@ const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiment
 const { schedule, replacePages } = require('./os-lab.cjs');
 const { sanitizeMetrics } = require('./os-metrics.cjs');
 const {safeWebUrl,installSessionGuards,guardRemoteView}=require('./security.cjs');
-const {createSqlLab}=require('./sql-lab.cjs');
+const {createSqlRunner}=require('./sql-runner.cjs');
 const {validateReport,reportMarkdown}=require('./reports.cjs');
 const fs=require('node:fs');
 const {dialog}=require('electron');
 
 const CHROME_HEIGHT = 112;
+const MAX_TABS = 30;
 const SIDEBAR_WIDTH = 400;
 const START_PAGE = 'layerone://newtab';
 let windowRef = null;
@@ -226,6 +227,11 @@ async function navigate(tab, input) {
   catch (error) { tab.error = String(error.message || error); broadcast(); }
 }
 function createTab(url = null) {
+  if(tabs.length>=MAX_TABS){
+    const current=currentTab();
+    if(current){current.error='Maximum 30 tabs reached. Close a tab before opening another.';broadcast();}
+    return null;
+  }
   const tab = {
     id: nextId++, title: 'New tab', url: START_PAGE,
     loading: false, error: null, view: null, attached: false, capture: createCapture(), experimentRunning:false
@@ -364,12 +370,12 @@ async function dispatch(command, payload = {}) {
     case 'clear-experiments':store.clearExperiments();break;
     case 'sql-query':
       try{
-        sqlState={...sqlState,status:'ready',queryResult:sqlLab.execute(payload.sql),error:null};
+        sqlState={...sqlState,status:'ready',queryResult:await sqlLab.execute(payload.sql),error:null};
       }catch(error){sqlState={...sqlState,status:'error',error:String(error.message||error)};}
       break;
     case 'sql-benchmark':
       try{
-        sqlState={...sqlState,status:'ready',benchmark:sqlLab.benchmark(),error:null};
+        sqlState={...sqlState,status:'ready',benchmark:await sqlLab.benchmark(),error:null};
       }catch(error){sqlState={...sqlState,status:'error',error:String(error.message||error)};}
       break;
     case 'save-report':store.saveReport(validateReport(payload.report));break;
@@ -449,7 +455,8 @@ function createWindow() {
 app.whenReady().then(async () => {
   if (process.env.NODE_ENV === 'development') console.log('Layer One development build');
   store = await createStore(app.getPath('userData'));
-  sqlLab = await createSqlLab();
+  sqlLab = createSqlRunner({timeoutMs:15000});
+  await sqlLab.ready;
   installSessionGuards(session.defaultSession);
   installSessionGuards(session.fromPartition('persist:layer-one'));
   registerDownloads();
@@ -483,9 +490,9 @@ app.whenReady().then(async () => {
           experiment.result.first.requests<1 || experiment.result.second.requests<1) {
         throw Error('Real CDP cache experiment failed: '+(experiment.error||'no requests'));
       }
-      const result=sqlLab.execute('SELECT COUNT(*) FROM employees');
+      const result=await sqlLab.execute('SELECT COUNT(*) FROM employees');
       if(result.rows[0][0]!==12000 || !result.plan.length)throw Error('SQL lab smoke failed');
-      const benchmark=sqlLab.benchmark();
+      const benchmark=await sqlLab.benchmark();
       if(benchmark.before.count!==benchmark.after.count)throw Error('SQL index result mismatch');
       store.saveReport(validateReport({kind:'sql',title:'Index',notes:'Measured',data:benchmark}));
       store.flush();
