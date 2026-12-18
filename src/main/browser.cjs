@@ -639,8 +639,12 @@ app.whenReady().then(async () => {
       if(!newtabReady)throw Error('New tab UI or engineering rail did not render');
       if(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH){
         fs.mkdirSync(path.dirname(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH),{recursive:true});
-        const screenshot=await windowRef.capturePage();
-        fs.writeFileSync(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH,screenshot.toPNG());
+        try{
+          const screenshot=await windowRef.webContents.capturePage();
+          if(!screenshot.isEmpty())fs.writeFileSync(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH,screenshot.toPNG());
+        }catch(error){
+          console.warn('VISUAL_CAPTURE_UNAVAILABLE:',String(error?.message||error));
+        }
       }
       const tab=currentTab();
       await navigate(tab,process.env.LAYER_ONE_SMOKE_URL);

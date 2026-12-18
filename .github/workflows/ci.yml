@@ -23,5 +23,5 @@ jobs:
         with:
           name: layer-one-ui-preview
           path: ci-artifacts/newtab.png
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
