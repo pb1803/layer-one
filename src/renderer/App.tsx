@@ -183,7 +183,7 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
         ? <OsPanel metrics={state.osMetrics} result={state.osLabResult}
             runScheduler={(jobs,algorithm,quantum)=>command('run-scheduler',{jobs,algorithm,quantum})}
             runMemory={(references,frames,algorithm)=>command('run-memory',{references,frames,algorithm})}/>
-        : <SavedPanel state={state} command={command}/>
+        : <SavedPanel state={state} command={command}/>}
     </div>
   </aside>;
 }
