@@ -16,3 +16,7 @@ Layer One is an educational Chromium browser alpha, **not** a security-audited a
 ## Still needing manual validation
 
 Test real sites on Windows (logins, navigation and redirects, CSP behavior, downloads, high-DPI scaling), performance under many tabs, file dialogs, and OS-specific permission behavior. Native Electron smoke coverage runs in Linux CI.
+
+## Alpha 2 UI security
+
+The browser chrome uses Radix primitives to constrain focus in modal dialogs and ensure menus are keyboard accessible. The command palette only triggers a fixed list of supported IPC commands. User preferences are validated before persistence and cover only known setting keys, zoom bounds and supported search engines. Bookmark imports require a Layer One JSON export envelope, are capped in size, and revalidate each HTTP(S) URL. Saving a page capture asks for a native destination before creating the PNG.

@@ -10,7 +10,7 @@ npm run check
 npm run dist:win
 ```
 
-The `release/` directory contains unsigned x64 NSIS and portable Windows executables. No development server, Vercel deployment or database server is needed to use the packaged browser.
+The `release/` directory contains unsigned x64 NSIS and portable Windows executables. Look for version `1.0.0-alpha.2` or newer, not the earlier alpha.1 testing build. No development server, Vercel deployment or database server is needed to use the packaged browser.
 
 ## GitHub Actions
 

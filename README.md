@@ -1,6 +1,6 @@
 # Layer One
 
-A Chromium-based desktop browser with first-class **Network X-Ray** diagnostics and local-first browsing tools.
+A Chromium-based engineering browser with a polished desktop UI, integrated Network X-Ray diagnostics, an Operating Systems Explorer, an SQL Laboratory, and a local-first reporting workspace.
 
 ## Development status
 
@@ -153,3 +153,53 @@ npm run dist:win
 ```
 
 Build output goes into `release/`. See [docs/RELEASING.md](docs/RELEASING.md) for release workflow details. The native Linux smoke suite checks browser chrome, live network capture, SQL reports and OS lab algorithms; full Windows manual compatibility testing follows installation.
+
+
+## Browser experience — Alpha 2
+
+The complete browser shell uses **React**, **Radix UI primitives** (the accessible foundation used by shadcn-style component systems), **Lucide icons**, a custom CSS token system, and Chromium's WebContentsView. The layout draws on familiar elements from Chrome/Edge and the tool-oriented navigation patterns of Arc while retaining its own Layer One identity. It defaults to cream-white and blue, with a dark-mode option.
+
+### Core features
+
+- Chrome-style draggable browser tabs, active-tab highlighting and keyboard switching; duplicate, mute, reopen closed, close tabs.
+- Search and address bar with autocomplete from local bookmarks and history, security indicator, and a selectable search provider (Google, Bing, DuckDuckGo).
+- Integrated engineer rail for Network X-Ray, experiments, OS Explorer, SQL Lab, and saved workspace.
+- Command palette with fuzzy command and visited-site filtering (Ctrl+K); dialogs and menus implemented with accessible Radix primitives.
+- Find in page, zoom, session restoration, bookmark bar, bookmarks JSON backup/import, PNG capture of visible websites, save-file dialogs and download progress.
+- Reusable shimmer skeletons for app initialization, home-page tiles, network collection, SQL query execution, and OS process metrics.
+- Settings for light/dark/system color scheme, search engine, compact tabs, bookmarks bar, startup restoration, zoom and selective browsing-data cleanup.
+- Integrated safety constraints: sandboxed remote pages, blocked unsafe schemes, optional permissions denied by default, worker-limited SQL execution.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+L | Focus address bar |
+| Ctrl+T | New tab |
+| Ctrl+Shift+T | Restore most recently closed site |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+W | Close tab |
+| Ctrl+R | Reload |
+| Ctrl+K | Command palette |
+| Ctrl+F | Find text on page |
+| Ctrl+D | Add/remove bookmark |
+| Ctrl+H | History panel |
+| Ctrl+J | Downloads panel |
+| Ctrl++ / Ctrl+- / Ctrl+0 | Increase/decrease/reset zoom |
+| Alt+Left / Alt+Right | Go backward / forward (from website view) |
+
+**Important:** The web rendering engine is Chromium, not an original browser engine. Layer One's original CS components include its URL lexer, SQL lexer/read-only gate, OS scheduling/paging algorithms, network event handling and experiment runner. SQL execution and optimization come from SQLite.
+
+### UI framework and accessibility
+
+Reusable framework-backed components live in `src/renderer/ui/Primitives.tsx` and use Radix Tooltip, Dialog and Dropdown Menu, with custom styling in `src/renderer/polish.css`. The new tab view, settings, command palette and lab panels are separate React components. Inputs and dialogs use descriptive labels, focus handling and keyboard navigation. The interface honors reduced-motion preferences for skeleton animations.
+
+### Preview and validation
+
+Each Linux CI run executes the desktop smoke test with checks of the start page, engineer rail, settings panel, Chromium navigation, network experiments, SQL and OS modules. When supported by the virtual compositor, a screenshot preview is uploaded as `layer-one-ui-preview` to the action run. On some Xvfb installations Electron's capture API reports UnknownVizError; this is a nonfatal screenshot limitation, not a failed browser functional assertion.
+
+The Windows installer and portable EXE are produced by the `Windows Installer` workflow and uploaded as the `Layer-One-Windows-x64` artifact. Both are unsigned testing builds.
+
+## Remaining real-world acceptance
+
+Source-level feature completion does not mean production/browser parity. Before everyday use, run a manual Windows compatibility pass with varied websites and services, tabs, downloads, scaling, settings, export dialogs, memory usage, and the consent/security flow. Extensions, password vault, sync, DRM, browser autofill, and a complete privacy model are outside the current alpha's verified scope.
