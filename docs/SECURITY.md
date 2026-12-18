@@ -1,0 +1,18 @@
+# Layer One security model
+
+Layer One is an educational Chromium browser alpha, **not** a security-audited alternative to your everyday browser.
+
+- External pages render only in sandboxed WebContentsView instances with Node integration disabled, context isolation enabled and web security preserved.
+- The Electron preload script is loaded only into the local React browser chrome, exposing an enumerated, restricted IPC command surface.
+- Remote page navigation and redirects allow only HTTP(S) without embedded credentials. Privileged schemes and popups never execute directly; HTTP(S) popup links can open in Layer One tabs.
+- Site permissions are **denied by default**, including camera, microphone, location, clipboard permissions, HID/USB and serial access. Some websites will lose features as a result.
+- The app's local interface uses a restrictive Content Security Policy; nonessential remote font assets may be blocked.
+- Diagnostics never store request bodies, auth headers or cookies; network URLs have query parameters stripped when traced. Stored browsing history **does** contain page URLs and may contain query parameters—do not use this alpha for sensitive browsing.
+- SQLite experiment history and workspace reports are stored on the local disk; saved report URL queries are redacted. Data in the app profile is **not encrypted**.
+- The SQL Lab operates on a separate seeded in-memory database, not the application profile. Its custom lexer limits supported statements, but **does not provide a full SQL sandbox**. Do not paste untrusted hostile queries into the UI.
+- A native code-signing certificate is not configured. Downloaded executables are **unsigned** and Windows SmartScreen may warn. Never bypass security protections for an installer from an unverified source.
+- The Windows pipeline builds x64 NSIS and portable executables, uploads artifacts to GitHub Actions, and publishes tagged release files only when a `v*` tag is pushed.
+
+## Still needing manual validation
+
+Test real sites on Windows (logins, navigation and redirects, CSP behavior, downloads, high-DPI scaling), performance under many tabs, file dialogs, and OS-specific permission behavior. Native Electron smoke coverage runs in Linux CI.

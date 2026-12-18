@@ -1,0 +1,48 @@
+name: Windows Installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'electron-builder.yml'
+      - 'index.html'
+      - 'vite.config.ts'
+      - '.github/workflows/windows-release.yml'
+
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test and compile
+        run: npm run check
+      - name: Build unsigned Windows installer and portable EXE
+        run: npm run dist:win
+      - name: Publish CI artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Layer-One-Windows-x64
+          path: |
+            release/*.exe
+            release/*.yml
+            release/*.blockmap
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish GitHub release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" release/*.exe --title "Layer One ${{ github.ref_name }}" --notes "Unsigned Windows alpha release. Review the repository and verify the package before installing." --verify-tag

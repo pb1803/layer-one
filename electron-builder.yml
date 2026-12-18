@@ -1,0 +1,31 @@
+appId: dev.layerone.browser
+productName: Layer One
+copyright: Copyright 2026 Layer One contributors
+directories:
+  output: release
+files:
+  - dist/**/*
+  - src/main/**/*
+  - package.json
+asar: true
+asarUnpack:
+  - node_modules/sql.js/dist/*.wasm
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: 'Layer-One-${version}-${arch}-${ext}'
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Layer One
+publish:
+  provider: github
+  owner: pb1803
+  repo: layer-one
