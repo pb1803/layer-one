@@ -21,6 +21,7 @@ async function createStore(directory) {
   db.run('CREATE TABLE IF NOT EXISTS visits (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, title TEXT NOT NULL, visited_at INTEGER NOT NULL)');
   db.run('CREATE TABLE IF NOT EXISTS downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL, url TEXT NOT NULL, state TEXT NOT NULL, recorded_at INTEGER NOT NULL)');
   db.run('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  db.run('CREATE TABLE IF NOT EXISTS experiments (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL, created_at INTEGER NOT NULL)');
   let dirty = false;
   let timer = null;
   function flush() {
@@ -68,6 +69,15 @@ async function createStore(directory) {
       execute('INSERT INTO downloads(filename,url,state,recorded_at) VALUES(?,?,?,?)',
         [String(filename).slice(0, 255), String(url).slice(0, 2048), String(state), Date.now()]);
     },
+    experiments(){
+      return query('SELECT payload FROM experiments ORDER BY id DESC LIMIT 20')
+        .flatMap(row=>{try{return [JSON.parse(row.payload)];}catch{return [];}});
+    },
+    saveExperiment(result){
+      execute('INSERT INTO experiments(payload,created_at) VALUES(?,?)',[JSON.stringify(result),Date.now()]);
+      execute('DELETE FROM experiments WHERE id NOT IN (SELECT id FROM experiments ORDER BY id DESC LIMIT 20)');
+    },
+    clearExperiments(){execute('DELETE FROM experiments');},
     getSession() {
       try {
         const row = query("SELECT value FROM settings WHERE key='session'")[0];

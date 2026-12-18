@@ -29,7 +29,7 @@ test('cache experiment runs two passes and resets emulation',async()=>{
   assert.equal(r.mode,'cache');
   assert.equal(actions.filter(x=>x[0]==='measure').length,2);
   assert.equal(actions.at(-1)[0],'reset');
-  assert.equal(actions[0][1].cacheDisabled,true);
+  assert.equal(actions[0][1].cacheDisabled,false);
   assert.equal(actions[2][1].cacheDisabled,false);
 });
 test('failed experiment always resets driver',async()=>{

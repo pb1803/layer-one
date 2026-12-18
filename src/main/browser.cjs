@@ -4,6 +4,9 @@ const { app, BrowserWindow, WebContentsView, ipcMain, session } = require('elect
 const { parseAddress } = require('./address.cjs');
 const { createStore } = require('./store.cjs');
 const { createCapture } = require('./network.cjs');
+const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiments.cjs');
+const { schedule, replacePages } = require('./os-lab.cjs');
+const { sanitizeMetrics } = require('./os-metrics.cjs');
 
 const CHROME_HEIGHT = 112;
 const SIDEBAR_WIDTH = 400;
@@ -15,11 +18,17 @@ let nextId = 1;
 let store = null;
 let panel = null; // 'network', 'bookmarks', 'history', 'downloads'
 let refreshTimer = null;
+let osMetricsTimer = null;
+let osMetrics = [];
+let osLabResult = null;
+let experiment = { status:'idle', mode:null, profile:null, message:null, error:null, result:null };
+let experimentRunning = false;
 
 const allowedCommands = new Set([
   'new-tab', 'close-tab', 'activate-tab', 'navigate', 'back', 'forward', 'reload',
   'stop', 'home', 'toggle-devtools', 'toggle-bookmark', 'delete-bookmark',
-  'clear-history', 'open-panel', 'clear-network'
+  'clear-history', 'open-panel', 'clear-network',
+  'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -36,7 +45,10 @@ function snapshot() {
   return {
     tabs: tabs.map(tabSnapshot), activeId, panel,
     bookmarks: store?.bookmarks() || [], history: store?.history() || [],
-    downloads: store?.downloads() || [], network: panel === 'network' ? currentTab()?.capture.list() || [] : []
+    downloads: store?.downloads() || [],
+    network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
+    experiment, experimentHistory:store?.experiments() || [],
+    osMetrics:panel === 'os' ? osMetrics : [],osLabResult
   };
 }
 function broadcast() {
@@ -80,7 +92,7 @@ async function configureInspection() {
   for (const tab of tabs) {
     const wc = tab.view?.webContents;
     if (!wc || wc.isDestroyed()) continue;
-    const shouldInspect = panel === 'network' && tab.id === activeId;
+    const shouldInspect = (panel === 'network' || panel === 'experiments' || tab.experimentRunning) && tab.id === activeId;
     if (!shouldInspect) {
       if (wc.debugger.isAttached()) {
         try { await wc.debugger.sendCommand('Network.disable'); } catch { /* closing */ }
@@ -104,6 +116,17 @@ async function configureInspection() {
 }
 function setPanel(value) {
   panel = panel === value ? null : value;
+  if (osMetricsTimer) clearInterval(osMetricsTimer);
+  osMetricsTimer=null;
+  if (panel === 'os') {
+    const poll=()=>{
+      if (!windowRef || windowRef.isDestroyed()) return;
+      try { osMetrics=sanitizeMetrics(app.getAppMetrics()); } catch { osMetrics=[]; }
+      broadcast();
+    };
+    poll();
+    osMetricsTimer=setInterval(poll,1500);
+  }
   layout();
   void configureInspection();
   broadcast();
@@ -127,7 +150,7 @@ function attachBrowser(tab) {
   tab.view = view;
   const wc = view.webContents;
   wc.debugger.on('message', (_event, method, params) => {
-    if (panel === 'network' && tab.id === activeId && tab.capture.ingest(method, params)) scheduleBroadcast();
+    if ((panel === 'network' || panel === 'experiments' || tab.experimentRunning) && tab.id === activeId && tab.capture.ingest(method, params)) scheduleBroadcast();
   });
   wc.debugger.on('detach', () => scheduleBroadcast());
   wc.on('before-input-event', (event, input) => {
@@ -189,7 +212,7 @@ async function navigate(tab, input) {
 function createTab(url = null) {
   const tab = {
     id: nextId++, title: 'New tab', url: START_PAGE,
-    loading: false, error: null, view: null, attached: false, capture: createCapture()
+    loading: false, error: null, view: null, attached: false, capture: createCapture(), experimentRunning:false
   };
   tabs.push(tab);
   activeId = tab.id;
@@ -232,10 +255,68 @@ function bookmarkCurrent() {
   else store.addBookmark(tab.url, tab.title);
   broadcast();
 }
+function experimentStatus(update) {
+  experiment={...experiment,...update};
+  broadcast();
+}
+async function launchExperiment(mode,profile) {
+  const tab=currentTab();
+  const wc=tab?.view?.webContents;
+  if (!tab || !wc || wc.isDestroyed() || !/^https?:\/\//.test(tab.url)) throw Error('Open an HTTP or HTTPS website before running experiments.');
+  if (experimentRunning) throw Error('Another experiment is still running');
+  if (!['cache','throttle'].includes(mode)) throw Error('Invalid experiment');
+  if (mode === 'throttle' && !['fast3g','slow3g'].includes(profile)) throw Error('Invalid network profile');
+  const originalUrl=tab.url;
+  experimentRunning=true;tab.experimentRunning=true;
+  experimentStatus({status:'running',mode,profile:mode==='throttle'?profile:null,error:null,message:'Attaching to Chromium',result:null});
+  const debuggerApi=wc.debugger;
+  try {
+    await configureInspection();
+    if (!debuggerApi.isAttached()) throw Error('Chromium debugger could not be attached');
+    const driver={
+      async configure({cacheDisabled,profile:networkProfile}){
+        if (wc.isDestroyed()) throw Error('Tab was closed');
+        await debuggerApi.sendCommand('Network.setCacheDisabled',{cacheDisabled});
+        await debuggerApi.sendCommand('Network.emulateNetworkConditions',PROFILES[networkProfile]);
+      },
+      async measure({ignoreCache,timeoutMs}){
+        if (wc.isDestroyed() || tab.url !== originalUrl || tab.id !== activeId) throw Error('Tab changed during experiment');
+        tab.capture.clear();
+        broadcast();
+        const began=performance.now();
+        await onceLoaded(wc,()=> ignoreCache?wc.reloadIgnoringCache():wc.reload(),timeoutMs);
+        await new Promise(resolve=>setTimeout(resolve,250));
+        return summarize(tab.capture.list(),performance.now()-began);
+      },
+      async reset(){
+        if (!wc.isDestroyed() && debuggerApi.isAttached()){
+          try{await debuggerApi.sendCommand('Network.setCacheDisabled',{cacheDisabled:false});}catch{}
+          try{await debuggerApi.sendCommand('Network.emulateNetworkConditions',PROFILES.normal);}catch{}
+        }
+      }
+    };
+    const comparison=await runExperiment({
+      mode,profile,driver,
+      onProgress:message=>{if(message!=='idle')experimentStatus({message});}
+    });
+    const result={...comparison,id:Date.now(),url:originalUrl,createdAt:Date.now()};
+    store.saveExperiment(result);
+    experimentStatus({status:'completed',message:'Both measurements completed',result,error:null});
+  } catch(error) {
+    experimentStatus({status:'error',message:null,error:String(error.message||error),result:null});
+  } finally {
+    tab.experimentRunning=false;
+    experimentRunning=false;
+    void configureInspection();
+  }
+}
 async function dispatch(command, payload = {}) {
   if (!allowedCommands.has(command)) throw new Error('Unsupported browser command');
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) payload = {};
   const tab = currentTab();
+  if (experimentRunning && ['new-tab','close-tab','activate-tab','navigate','home','back','forward','reload','stop'].includes(command)) {
+    throw Error('Navigation is disabled while an experiment is running.');
+  }
   switch (command) {
     case 'new-tab': createTab(); break;
     case 'close-tab': closeTab(safeId(payload.id) || activeId); break;
@@ -257,10 +338,20 @@ async function dispatch(command, payload = {}) {
       break;
     case 'clear-history': store.clearHistory(); break;
     case 'open-panel':
-      if (payload.name === null) setPanel(panel);
-      else if (['network', 'bookmarks', 'history', 'downloads'].includes(payload.name)) setPanel(payload.name);
+      if (payload.name === null) { panel=null; setPanel(null); }
+      else if (['network', 'experiments', 'os', 'bookmarks', 'history', 'downloads'].includes(payload.name)) setPanel(payload.name);
       break;
     case 'clear-network': tab?.capture.clear(); break;
+    case 'start-experiment':
+      await launchExperiment(payload.mode,payload.profile || 'fast3g');
+      break;
+    case 'clear-experiments':store.clearExperiments();break;
+    case 'run-scheduler':
+      osLabResult={kind:'scheduler',data:schedule(payload.jobs,payload.algorithm,payload.quantum===undefined?2:payload.quantum)};
+      break;
+    case 'run-memory':
+      osLabResult={kind:'memory',data:replacePages(payload.references,payload.frames,payload.algorithm)};
+      break;
   }
   return snapshot();
 }
@@ -290,8 +381,10 @@ function createWindow() {
   windowRef.on('close', () => { saveSession(); store?.flush(); });
   windowRef.on('closed', () => {
     if (refreshTimer) clearTimeout(refreshTimer);
+    if (osMetricsTimer) clearInterval(osMetricsTimer);
+    osMetricsTimer=null;
     refreshTimer = null;
-    windowRef = null; tabs = []; activeId = null; panel = null;
+    windowRef = null; tabs = []; activeId = null; panel = null; osMetrics=[];
   });
   windowRef.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   windowRef.webContents.on('did-finish-load', broadcast);
