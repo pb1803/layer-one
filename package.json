@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.cjs",
     "start": "electron .",
-    "check": "npm run test && npm run build"
+    "check": "npm run test && npm run build",
+    "smoke:desktop": "node scripts/electron-smoke.cjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

@@ -415,6 +415,35 @@ app.whenReady().then(async () => {
     contents.on('will-attach-webview', event => event.preventDefault());
   });
   createWindow();
+  if (process.env.LAYER_ONE_SMOKE_URL) {
+    try {
+      const tab=currentTab();
+      await navigate(tab,process.env.LAYER_ONE_SMOKE_URL);
+      if (!tab || tab.error || tab.view?.webContents.getURL() !== process.env.LAYER_ONE_SMOKE_URL) {
+        throw Error('Failed to navigate smoke test page');
+      }
+      await new Promise(resolve=>windowRef.webContents.once('did-finish-load',resolve));
+      const rendered=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.browser-chrome') && document.querySelector('.nav-end'))");
+      if (!rendered) throw Error('React browser chrome did not render');
+      setPanel('experiments');
+      await launchExperiment('cache','fast3g');
+      if (experiment.status!=='completed' || !experiment.result ||
+          experiment.result.first.requests<1 || experiment.result.second.requests<1) {
+        throw Error('Real CDP cache experiment failed: '+(experiment.error||'no requests'));
+      }
+      const cpu=schedule([{arrival:0,burst:5},{arrival:1,burst:2}],'rr',2);
+      const memory=replacePages([1,2,1,3],2,'lru');
+      if(cpu.results.length!==2 || memory.faults!==3)throw Error('OS algorithm smoke assertion failed');
+      const metrics=sanitizeMetrics(app.getAppMetrics());
+      if(!metrics.length)throw Error('Could not read Electron process metrics');
+      console.log('LAYER_ONE_SMOKE_PASS: browser, CDP experiments, scheduling, memory and process metrics');
+      app.exit(0);
+    } catch(error) {
+      console.error('LAYER_ONE_SMOKE_FAIL:',error);
+      app.exit(1);
+    }
+    return;
+  }
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 }).catch(error => { console.error('Layer One startup failed', error); app.quit(); });
 app.on('before-quit', () => { saveSession(); store?.flush(); });

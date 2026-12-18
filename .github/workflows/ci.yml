@@ -14,3 +14,5 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Native Chromium desktop smoke test (Xvfb)
+        run: xvfb-run -a npm run smoke:desktop
