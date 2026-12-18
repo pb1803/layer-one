@@ -14,8 +14,8 @@ A Chromium-based desktop browser with first-class **Network X-Ray** diagnostics 
 | 6 — OS Explorer | Implemented | Electron process telemetry; five CPU scheduling and three page-replacement algorithms |
 | 7 — SQL Laboratory | Implemented | Isolated SQLite/Wasm demo database, handwritten lexer, SELECT queries, query plans and indexed benchmark |
 | 8 — Engineering workspace | Implemented | Saved local snapshots, report notes, browsing, deletion and Markdown export |
-| 9 — Hardening | Pending | Browser security testing, permission controls, performance |
-| 10 — Release | Pending | Native installer, release CI |
+| 9 — Hardening | Implemented, Windows QA pending | Sandboxed web views, denied permissions, URL guards, CSP, crash handling, worker-isolated SQL with query timeout, bounded tabs |
+| 10 — Release | Installer pipeline implemented | Windows NSIS and portable x64 packaging, GitHub Actions artifact publication, tagged releases; Windows installation QA pending |
 
 **Important:** Phases 1–4 are implemented in source. Automated tests and static builds run via GitHub Actions. Native desktop end-to-end verification is still required; do not rely on this alpha for everyday sensitive browsing.
 
@@ -120,3 +120,36 @@ Open the **database icon**. SQL Laboratory uses a separate SQL.js in-memory SQLi
 ## Phase 8 — Engineering Workspace
 
 Open the **file/report icon**. Save snapshots of network experiments, CPU/memory simulations, or SQL indexing benchmarks with your own title and explanatory notes. The local SQLite reports table retains up to 100 items. Select a report to review, delete or export through the native Save dialog as Markdown. No mandatory cloud account, external API or hosting service is required. Note that this early snapshot format includes structured measurements, not every chart and step in the underlying module. Phase 9 will include further hardening and performance QA.
+
+## Phase 9 — Security and performance
+
+The security boundary is documented in [docs/SECURITY.md](docs/SECURITY.md). Important changes:
+
+- Updated to Electron 45.8.1, a maintained stable security-update version at the time of implementation.
+- Blocked non-HTTP(S) main-frame redirects, unsafe popups and embedded URL credentials.
+- Denied website permission requests and device permissions by default, rather than silently granting camera or geolocation.
+- Restricted browser-shell script/content sources using a Content Security Policy.
+- Added safe renderer-crash messages and chrome reload recovery.
+- Limited the number of simultaneous tabs to 30 and retained limits for network capture and SQL results.
+- Moved SQL queries and indexing benchmarks off the main process into a bounded worker thread, with a 15-second timeout and automatic worker recovery. Browser navigation remains responsive even if a query is slow.
+
+**Important:** This remains an alpha browser. Some websites requiring device permissions or external login protocols cannot function until explicit consent interfaces are implemented. Saved browsing history/profile data are **not encrypted**.
+
+## Phase 10 — Windows installer and release
+
+A dedicated GitHub Actions Windows workflow builds two unsigned x64 Windows executables through electron-builder:
+
+- **NSIS installer** for installing Layer One and adding Start Menu/Desktop shortcuts.
+- **Portable EXE** that runs without a formal installer.
+
+Download the workflow artifact named `Layer-One-Windows-x64` from the latest passing [Windows Installer action](https://github.com/pb1803/layer-one/actions/workflows/windows-release.yml). GitHub Actions artifacts have a retention period, require GitHub authentication to download and are not a permanent public software distribution endpoint. A `v*` Git tag triggers creation of a GitHub Release with attached EXEs. Installer files are **unsigned**; do not ignore Windows security warnings for an unverified binary.
+
+Commands for local maintainers:
+
+```powershell
+npm install
+npm run check
+npm run dist:win
+```
+
+Build output goes into `release/`. See [docs/RELEASING.md](docs/RELEASING.md) for release workflow details. The native Linux smoke suite checks browser chrome, live network capture, SQL reports and OS lab algorithms; full Windows manual compatibility testing follows installation.
