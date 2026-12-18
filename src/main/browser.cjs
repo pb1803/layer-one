@@ -1,56 +1,117 @@
 'use strict';
 const path = require('node:path');
-const { app, BrowserWindow, WebContentsView, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session } = require('electron');
 const { parseAddress } = require('./address.cjs');
+const { createStore } = require('./store.cjs');
+const { createCapture } = require('./network.cjs');
 
 const CHROME_HEIGHT = 112;
+const SIDEBAR_WIDTH = 400;
 const START_PAGE = 'layerone://newtab';
 let windowRef = null;
 let tabs = [];
 let activeId = null;
 let nextId = 1;
+let store = null;
+let panel = null; // 'network', 'bookmarks', 'history', 'downloads'
+let refreshTimer = null;
 
-function safeId(value) {
-  return Number.isSafeInteger(value) && value > 0 ? value : null;
-}
+const allowedCommands = new Set([
+  'new-tab', 'close-tab', 'activate-tab', 'navigate', 'back', 'forward', 'reload',
+  'stop', 'home', 'toggle-devtools', 'toggle-bookmark', 'delete-bookmark',
+  'clear-history', 'open-panel', 'clear-network'
+]);
+function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
 function tabSnapshot(tab) {
-  return { id: tab.id, title: tab.title, url: tab.url, loading: tab.loading,
-    canGoBack: Boolean(tab.view?.webContents.navigationHistory.canGoBack()),
-    canGoForward: Boolean(tab.view?.webContents.navigationHistory.canGoForward()),
-    error: tab.error || null };
+  const wc = tab.view?.webContents;
+  return {
+    id: tab.id, title: tab.title, url: tab.url, loading: tab.loading,
+    canGoBack: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoBack()),
+    canGoForward: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoForward()),
+    error: tab.error || null
+  };
 }
-function snapshot() { return { tabs: tabs.map(tabSnapshot), activeId }; }
+function snapshot() {
+  return {
+    tabs: tabs.map(tabSnapshot), activeId, panel,
+    bookmarks: store?.bookmarks() || [], history: store?.history() || [],
+    downloads: store?.downloads() || [], network: panel === 'network' ? currentTab()?.capture.list() || [] : []
+  };
+}
 function broadcast() {
-  if (windowRef && !windowRef.isDestroyed()) windowRef.webContents.send('layer-one:state', snapshot());
+  if (windowRef && !windowRef.isDestroyed() && !windowRef.webContents.isDestroyed()) {
+    windowRef.webContents.send('layer-one:state', snapshot());
+  }
+}
+function scheduleBroadcast() {
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(() => { refreshTimer = null; broadcast(); }, 180);
+}
+function saveSession() {
+  if (!store) return;
+  const activeIndex = tabs.findIndex(t => t.id === activeId);
+  store.saveSession(tabs, activeIndex);
 }
 function sizeView(view) {
   if (!windowRef || windowRef.isDestroyed()) return;
   const [width, height] = windowRef.getContentSize();
-  view.setBounds({ x: 0, y: CHROME_HEIGHT, width: Math.max(0, width), height: Math.max(0, height - CHROME_HEIGHT) });
+  const reserve = panel ? Math.min(SIDEBAR_WIDTH, Math.floor(width * 0.48)) : 0;
+  view.setBounds({
+    x: 0, y: CHROME_HEIGHT, width: Math.max(0, width - reserve),
+    height: Math.max(0, height - CHROME_HEIGHT)
+  });
 }
 function layout() {
-  const tab = currentTab();
-  for (const item of tabs) {
-    if (!item.view) continue;
-    if (item.id === activeId) {
-      if (item.view.webContents.isDestroyed()) continue;
-      if (item.view._attached !== true) {
-        windowRef.contentView.addChildView(item.view);
-        item.view._attached = true;
-      }
-      sizeView(item.view);
-    } else if (item.view._attached) {
-      windowRef.contentView.removeChildView(item.view);
-      item.view._attached = false;
+  if (!windowRef || windowRef.isDestroyed()) return;
+  for (const tab of tabs) {
+    const view = tab.view;
+    if (!view || view.webContents.isDestroyed()) continue;
+    if (tab.id === activeId) {
+      if (!tab.attached) { windowRef.contentView.addChildView(view); tab.attached = true; }
+      sizeView(view);
+    } else if (tab.attached) {
+      windowRef.contentView.removeChildView(view);
+      tab.attached = false;
     }
   }
-  if (!tab?.view) broadcast();
+}
+async function configureInspection() {
+  for (const tab of tabs) {
+    const wc = tab.view?.webContents;
+    if (!wc || wc.isDestroyed()) continue;
+    const shouldInspect = panel === 'network' && tab.id === activeId;
+    if (!shouldInspect) {
+      if (wc.debugger.isAttached()) {
+        try { await wc.debugger.sendCommand('Network.disable'); } catch { /* closing */ }
+        try { wc.debugger.detach(); } catch { /* closing */ }
+      }
+      continue;
+    }
+    if (wc.debugger.isAttached()) continue;
+    try {
+      wc.debugger.attach('1.3');
+      await wc.debugger.sendCommand('Network.enable', {
+        maxTotalBufferSize: 4 * 1024 * 1024,
+        maxResourceBufferSize: 512 * 1024
+      });
+      scheduleBroadcast();
+    } catch (error) {
+      tab.error = 'Network inspector unavailable: ' + String(error.message || error);
+      broadcast();
+    }
+  }
+}
+function setPanel(value) {
+  panel = panel === value ? null : value;
+  layout();
+  void configureInspection();
+  broadcast();
 }
 function updateTab(tab) {
   if (!tabs.includes(tab)) return;
-  if (tab.view && !tab.view.webContents.isDestroyed()) {
-    const wc = tab.view.webContents;
+  const wc = tab.view?.webContents;
+  if (wc && !wc.isDestroyed()) {
     tab.url = wc.getURL() || tab.url;
     tab.title = wc.getTitle() || tab.title || 'New tab';
     tab.loading = wc.isLoading();
@@ -60,11 +121,15 @@ function updateTab(tab) {
 function attachBrowser(tab) {
   if (tab.view) return tab.view;
   const view = new WebContentsView({ webPreferences: {
-    sandbox: true, contextIsolation: true, nodeIntegration: false,
-    webSecurity: true, javascript: true
+    sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
+    javascript: true, partition: 'persist:layer-one'
   } });
   tab.view = view;
   const wc = view.webContents;
+  wc.debugger.on('message', (_event, method, params) => {
+    if (panel === 'network' && tab.id === activeId && tab.capture.ingest(method, params)) scheduleBroadcast();
+  });
+  wc.debugger.on('detach', () => scheduleBroadcast());
   wc.on('before-input-event', (event, input) => {
     if (!(input.control || input.meta) || input.type !== 'keyDown') return;
     const key = input.key.toLowerCase();
@@ -73,79 +138,102 @@ function attachBrowser(tab) {
       windowRef?.webContents.focus();
       windowRef?.webContents.send('layer-one:focus-address');
     } else if (key === 't') {
-      event.preventDefault();
-      createTab();
+      event.preventDefault(); createTab();
     } else if (key === 'w') {
-      event.preventDefault();
-      closeTab(tab.id);
+      event.preventDefault(); closeTab(tab.id);
     } else if (key === 'r') {
-      event.preventDefault();
-      wc.reload();
+      event.preventDefault(); wc.reload();
     }
   });
   wc.setWindowOpenHandler(({ url }) => {
-    const parsed = parseAddress(url);
-    if (parsed.kind === 'url') createTab(parsed.url);
+    const result = parseAddress(url);
+    if (result.kind === 'url') createTab(result.url);
     return { action: 'deny' };
   });
   wc.on('will-navigate', (event, url) => {
-    const parsed = parseAddress(url);
-    if (parsed.kind !== 'url') event.preventDefault();
+    if (parseAddress(url).kind !== 'url') event.preventDefault();
   });
-  wc.on('page-title-updated', (_e, title) => { tab.title = title || 'Untitled'; updateTab(tab); });
+  wc.on('page-title-updated', (_e, title) => { tab.title = title || 'Untitled'; broadcast(); });
   wc.on('did-start-loading', () => { tab.loading = true; tab.error = null; updateTab(tab); });
   wc.on('did-stop-loading', () => { tab.loading = false; updateTab(tab); });
-  wc.on('did-navigate', () => updateTab(tab));
-  wc.on('did-navigate-in-page', () => updateTab(tab));
+  wc.on('did-navigate', (_event, url) => {
+    updateTab(tab);
+    if (/^https?:\/\//.test(url)) store?.visit(url, tab.title);
+    saveSession();
+    broadcast();
+  });
+  wc.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
+    if (isMainFrame) { updateTab(tab); saveSession(); }
+  });
   wc.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
     if (code !== -3 && isMainFrame) { tab.error = description; tab.loading = false; broadcast(); }
   });
+  void configureInspection();
   return view;
 }
 async function navigate(tab, input) {
   if (!tab || typeof input !== 'string' || input.length > 4096) return;
   const result = parseAddress(input);
   if (result.kind === 'empty') return;
-  if (result.kind === 'blocked') {
-    tab.error = result.reason;
-    broadcast();
-    return;
-  }
+  if (result.kind === 'blocked') { tab.error = result.reason; broadcast(); return; }
   tab.error = null;
   const view = attachBrowser(tab);
   tab.url = result.url;
   tab.title = result.kind === 'search' ? 'Search' : new URL(result.url).hostname;
   layout();
+  saveSession();
   broadcast();
   try { await view.webContents.loadURL(result.url); }
   catch (error) { tab.error = String(error.message || error); broadcast(); }
 }
 function createTab(url = null) {
-  const tab = { id: nextId++, title: 'New tab', url: START_PAGE, loading: false, error: null, view: null };
+  const tab = {
+    id: nextId++, title: 'New tab', url: START_PAGE,
+    loading: false, error: null, view: null, attached: false, capture: createCapture()
+  };
   tabs.push(tab);
   activeId = tab.id;
   layout();
+  saveSession();
+  void configureInspection();
   broadcast();
   if (url) void navigate(tab, url);
   return tab;
 }
 function activateTab(id) {
   if (!tabs.some(tab => tab.id === id)) return;
-  activeId = id; layout(); broadcast();
+  activeId = id;
+  layout();
+  saveSession();
+  void configureInspection();
+  broadcast();
 }
 function closeTab(id) {
   const index = tabs.findIndex(tab => tab.id === id);
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
   if (tab.view) {
-    if (tab.view._attached) windowRef.contentView.removeChildView(tab.view);
-    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
+    const wc = tab.view.webContents;
+    if (tab.attached) windowRef.contentView.removeChildView(tab.view);
+    if (!wc.isDestroyed()) wc.close();
   }
   if (!tabs.length) { createTab(); return; }
   if (activeId === id) activeId = tabs[Math.min(index, tabs.length - 1)].id;
-  layout(); broadcast();
+  layout();
+  saveSession();
+  void configureInspection();
+  broadcast();
+}
+function bookmarkCurrent() {
+  const tab = currentTab();
+  if (!tab || !/^https?:\/\//.test(tab.url)) return;
+  const existing = store.bookmarks().some(item => item.url === tab.url);
+  if (existing) store.deleteBookmark(tab.url);
+  else store.addBookmark(tab.url, tab.title);
+  broadcast();
 }
 async function dispatch(command, payload = {}) {
+  if (!allowedCommands.has(command)) throw new Error('Unsupported browser command');
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) payload = {};
   const tab = currentTab();
   switch (command) {
@@ -153,7 +241,7 @@ async function dispatch(command, payload = {}) {
     case 'close-tab': closeTab(safeId(payload.id) || activeId); break;
     case 'activate-tab': activateTab(safeId(payload.id)); break;
     case 'navigate': await navigate(tab, payload.input); break;
-    case 'home': if (tab) { const id = tab.id; closeTab(id); /* fresh local start tab */ } break;
+    case 'home': createTab(); break;
     case 'back':
       if (tab?.view?.webContents.navigationHistory.canGoBack()) tab.view.webContents.navigationHistory.goBack();
       break;
@@ -162,36 +250,72 @@ async function dispatch(command, payload = {}) {
       break;
     case 'reload': if (tab?.view) tab.view.webContents.reload(); break;
     case 'stop': if (tab?.view) tab.view.webContents.stop(); break;
-    case 'toggle-devtools':
-      if (tab?.view) tab.view.webContents.toggleDevTools();
+    case 'toggle-devtools': if (tab?.view) tab.view.webContents.toggleDevTools(); break;
+    case 'toggle-bookmark': bookmarkCurrent(); break;
+    case 'delete-bookmark':
+      if (typeof payload.url === 'string') store.deleteBookmark(payload.url);
       break;
-    default: throw new Error('Unsupported command');
+    case 'clear-history': store.clearHistory(); break;
+    case 'open-panel':
+      if (payload.name === null) setPanel(panel);
+      else if (['network', 'bookmarks', 'history', 'downloads'].includes(payload.name)) setPanel(payload.name);
+      break;
+    case 'clear-network': tab?.capture.clear(); break;
   }
   return snapshot();
+}
+function registerDownloads() {
+  const ses = session.fromPartition('persist:layer-one');
+  ses.on('will-download', (_event, item) => {
+    // Let Electron display the operating system Save dialog: no silent writes.
+    if (typeof item.setSaveDialogOptions === 'function') {
+      item.setSaveDialogOptions({ title: 'Save file — Layer One' });
+    }
+    const source = item.getURL();
+    const filename = item.getFilename();
+    item.once('done', (_e, state) => {
+      store.download(filename, source, state);
+      broadcast();
+    });
+  });
 }
 function createWindow() {
   windowRef = new BrowserWindow({
     width: 1380, height: 880, minWidth: 760, minHeight: 500,
-    backgroundColor: '#f6f8fc', title: 'Layer One',
-    autoHideMenuBar: true,
+    backgroundColor: '#f6f8fc', title: 'Layer One', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   windowRef.on('resize', layout);
-  windowRef.on('closed', () => { windowRef = null; tabs = []; activeId = null; });
+  windowRef.on('close', () => { saveSession(); store?.flush(); });
+  windowRef.on('closed', () => {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = null;
+    windowRef = null; tabs = []; activeId = null; panel = null;
+  });
   windowRef.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  if (process.env.LAYER_ONE_DEV_URL) {
-    void windowRef.loadURL(process.env.LAYER_ONE_DEV_URL);
-  } else {
-    void windowRef.loadFile(path.join(__dirname, '../../dist/index.html'));
-  }
   windowRef.webContents.on('did-finish-load', broadcast);
-  createTab();
+  if (process.env.LAYER_ONE_DEV_URL) void windowRef.loadURL(process.env.LAYER_ONE_DEV_URL);
+  else void windowRef.loadFile(path.join(__dirname, '../../dist/index.html'));
+  const previous = store.getSession();
+  if (Array.isArray(previous?.tabs) && previous.tabs.length) {
+    for (const url of previous.tabs.slice(0, 20)) {
+      if (parseAddress(url).kind === 'url') createTab(url);
+    }
+    const idx = Number(previous.activeIndex) || 0;
+    if (tabs.length && idx >= 0 && idx < tabs.length) activateTab(tabs[idx].id);
+  }
+  if (!tabs.length) createTab();
 }
-app.whenReady().then(() => {
-  ipcMain.handle('layer-one:get-state', () => snapshot());
-  ipcMain.handle('layer-one:command', (_event, command, payload) => {
-    if (_event.sender !== windowRef?.webContents) throw new Error('Unauthorized caller');
+app.whenReady().then(async () => {
+  store = await createStore(app.getPath('userData'));
+  registerDownloads();
+  ipcMain.handle('layer-one:get-state', event => {
+    if (event.sender !== windowRef?.webContents) throw new Error('Unauthorized caller');
+    return snapshot();
+  });
+  ipcMain.handle('layer-one:command', (event, command, payload) => {
+    if (event.sender !== windowRef?.webContents) throw new Error('Unauthorized caller');
     return dispatch(command, payload);
   });
   app.on('web-contents-created', (_event, contents) => {
@@ -199,5 +323,6 @@ app.whenReady().then(() => {
   });
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
-});
+}).catch(error => { console.error('Layer One startup failed', error); app.quit(); });
+app.on('before-quit', () => { saveSession(); store?.flush(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

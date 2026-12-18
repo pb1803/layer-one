@@ -1,8 +1,8 @@
 {
   "name": "layer-one",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Layer One — a Chromium browser for curious engineers",
+  "description": "Layer One — Chromium-powered engineer browser",
   "main": "src/main/browser.cjs",
   "scripts": {
     "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on tcp:5173 && cross-env LAYER_ONE_DEV_URL=http://127.0.0.1:5173 electron .\"",
@@ -14,7 +14,8 @@
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "sql.js": "^1.12.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
