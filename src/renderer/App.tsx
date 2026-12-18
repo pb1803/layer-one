@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExperimentsPanel, type Comparison, type ExperimentState } from './ExperimentsPanel';
+import { OsPanel, type LabResult, type ProcessMetric } from './OsPanel';
 import {
   ArrowLeft, ArrowRight, RotateCw, X, Plus, Search, Globe2, House, LockKeyhole,
   Code2, Command, AlertCircle, LoaderCircle, Star, History,
   Download, Trash2, ExternalLink, Activity, Bookmark, PanelRightClose,
-  ArrowUpRight, Database, ListFilter
+  ArrowUpRight, Database, ListFilter, FlaskConical, Cpu
 } from 'lucide-react';
 
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null };
@@ -16,16 +18,19 @@ type NetworkRecord = {
   size: number; durationMs: number | null; state: string; headers: Record<string,string>;
   error?: string; redirectCount: number;
 };
-type PanelName = 'network' | 'bookmarks' | 'history' | 'downloads' | null;
+type PanelName = 'network' | 'experiments' | 'os' | 'bookmarks' | 'history' | 'downloads' | null;
 type BrowserState = {
   tabs: BrowserTab[]; activeId: number | null; panel: PanelName;
   bookmarks: BookmarkRecord[]; history: VisitRecord[]; downloads: DownloadRecord[];
   network: NetworkRecord[];
+  experiment: ExperimentState; experimentHistory: Comparison[];
+  osMetrics: ProcessMetric[]; osLabResult: LabResult;
 };
 type CommandName =
   | 'new-tab' | 'close-tab' | 'activate-tab' | 'navigate' | 'back' | 'forward'
   | 'reload' | 'stop' | 'home' | 'toggle-devtools' | 'toggle-bookmark'
-  | 'delete-bookmark' | 'clear-history' | 'open-panel' | 'clear-network';
+  | 'delete-bookmark' | 'clear-history' | 'open-panel' | 'clear-network'
+  | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
@@ -35,7 +40,9 @@ interface Bridge {
 declare global { interface Window { layerOne: Bridge } }
 
 const empty: BrowserState = {
-  tabs: [], activeId: null, panel: null, bookmarks: [], history: [], downloads: [], network: []
+  tabs: [], activeId: null, panel: null, bookmarks: [], history: [], downloads: [], network: [],
+  experiment: { status:'idle', mode:null, profile:null, message:null, error:null, result:null },
+  experimentHistory: [], osMetrics: [], osLabResult: null
 };
 const suggestions = [
   { label: 'GitHub', url: 'https://github.com', mark: 'GH' },
@@ -157,8 +164,8 @@ function SavedPanel({ state, command }: { state: BrowserState; command: (name: C
 }
 function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName,payload?:Record<string,unknown>)=>void}) {
   if (!state.panel) return null;
-  const name = {network:'Network X-Ray',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
-  const icon = {network:<Activity size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
+  const name = {network:'Network X-Ray',experiments:'Network Lab',os:'OS Explorer',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
+  const icon = {network:<Activity size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
   return <aside className="engineer-panel" aria-label={name}>
     <div className="side-head">
       <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':'Stored locally on this device'}</small></div>
@@ -167,7 +174,16 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
     <div className="side-scroll">
       {state.panel==='network'
         ? <NetworkPanel items={state.network} clear={()=>command('clear-network')}/>
-        : <SavedPanel state={state} command={command}/>}
+        : state.panel==='experiments'
+        ? <ExperimentsPanel experiment={state.experiment} history={state.experimentHistory}
+            hasWebpage={Boolean(state.tabs.find(tab=>tab.id===state.activeId && /^https?:\/\//.test(tab.url)))}
+            start={(mode,profile)=>command('start-experiment',{mode,profile})}
+            clear={()=>command('clear-experiments')}/>
+        : state.panel==='os'
+        ? <OsPanel metrics={state.osMetrics} result={state.osLabResult}
+            runScheduler={(jobs,algorithm,quantum)=>command('run-scheduler',{jobs,algorithm,quantum})}
+            runMemory={(references,frames,algorithm)=>command('run-memory',{references,frames,algorithm})}/>
+        : <SavedPanel state={state} command={command}/>
     </div>
   </aside>;
 }
@@ -256,6 +272,8 @@ export default function App() {
           <button className={'engineer-toggle '+(state.panel==='network'?'active':'')}
             title="Network X-Ray (live Chromium requests)" onClick={()=>run('open-panel',{name:'network'})}>
             <Activity size={16}/><span>Engineer</span></button>
+          <button className={'icon-button '+(state.panel==='experiments'?'active':'')} title="Network Experiment Lab" onClick={()=>run('open-panel',{name:'experiments'})}><FlaskConical size={17}/></button>
+          <button className={'icon-button '+(state.panel==='os'?'active':'')} title="OS Explorer" onClick={()=>run('open-panel',{name:'os'})}><Cpu size={17}/></button>
           <button className={'icon-button '+(state.panel==='bookmarks'?'active':'')} title="Bookmarks" onClick={()=>run('open-panel',{name:'bookmarks'})}><Bookmark size={17}/></button>
           <button className={'icon-button '+(state.panel==='history'?'active':'')} title="History (Ctrl+H)" onClick={()=>run('open-panel',{name:'history'})}><History size={17}/></button>
           <button className={'icon-button '+(state.panel==='downloads'?'active':'')} title="Downloads" onClick={()=>run('open-panel',{name:'downloads'})}><Download size={17}/></button>

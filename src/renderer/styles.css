@@ -75,3 +75,5 @@ h1{font-family:Manrope,system-ui,sans-serif;font-size:clamp(29px,4.2vw,51px);lin
 .spin{animation:spin 1.3s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:950px){.window-label,.devtools-button{display:none}.tab-strip{max-width:calc(100vw - 120px)}.nav-row{gap:4px;padding:7px}.shortcut{display:none}.nav-actions,.nav-end{gap:0}.engineer-toggle{padding:0 9px}.engineer-toggle span{display:none}}
 @media(max-width:650px){.home-button,.nav-end>.icon-button{display:none}.start-footer{flex-direction:column;align-items:center}.hero{padding:20px 16px 65px}.home-search{height:56px}.home-search button{padding:10px}.engineer-panel{width:48vw}}
+
+@media(max-width:1050px){.nav-end>.icon-button{width:29px}.nav-row{gap:5px}.engineer-toggle{padding:0 9px}}
