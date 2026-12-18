@@ -30,3 +30,19 @@ test('SQLite store persists bookmarks, history, downloads and sessions', async (
     fs.rmSync(directory, { recursive:true, force:true });
   }
 });
+
+test('Workspace reports persist and can be deleted',async()=>{
+ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'layer-one-reports-'));
+ try{
+  const first=await createStore(folder);
+  first.saveReport({kind:'os',title:'Scheduler',notes:'FCFS comparison',data:{algorithm:'fcfs'},createdAt:Date.now()});
+  first.flush();
+  const second=await createStore(folder);
+  assert.equal(second.reports().length,1);
+  assert.equal(second.reports()[0].title,'Scheduler');
+  const id=second.reports()[0].id;
+  second.deleteReport(id);
+  assert.equal(second.reports().length,0);
+  second.flush();
+ }finally{fs.rmSync(folder,{recursive:true,force:true});}
+});

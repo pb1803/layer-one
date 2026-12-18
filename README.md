@@ -12,8 +12,8 @@ A Chromium-based desktop browser with first-class **Network X-Ray** diagnostics 
 | 4 — Network X-Ray | Implemented | Real CDP request/response events, status, protocol, bytes, latency, filtering, selected request details |
 | 5 — Networking experiments | Implemented | Real two-pass cache/throttling comparisons, saved measurements, reset logic |
 | 6 — OS Explorer | Implemented | Electron process telemetry; five CPU scheduling and three page-replacement algorithms |
-| 7 — SQL Laboratory | Pending | Local SQL engine, explain plans |
-| 8 — Engineering workspace | Pending | Experiment/report storage and export |
+| 7 — SQL Laboratory | Implemented | Isolated SQLite/Wasm demo database, handwritten lexer, SELECT queries, query plans and indexed benchmark |
+| 8 — Engineering workspace | Implemented | Saved local snapshots, report notes, browsing, deletion and Markdown export |
 | 9 — Hardening | Pending | Browser security testing, permission controls, performance |
 | 10 — Release | Pending | Native installer, release CI |
 
@@ -112,3 +112,11 @@ Pure algorithm modules are in `src/main/os-lab.cjs`, network experiment logic in
 Unit tests cover correctness, invalid inputs, experiment driver cleanup and metrics normalization. GitHub Actions checks tests, TypeScript and frontend build. **A native desktop manual smoke test still remains necessary**, including real-world website and performance compatibility checks.
 
 **Controlled throttling:** Both throttling passes disable Chromium HTTP cache through CDP to reduce cache-warming bias. Cache comparison instead uses a cache-bypassing forced reload followed by an ordinary cache-enabled reload. Background page activity and network fluctuations remain possible confounders.
+
+## Phase 7 — SQL Laboratory
+
+Open the **database icon**. SQL Laboratory uses a separate SQL.js in-memory SQLite database seeded with 12,000 deterministic employees and five departments. It never exposes internal browsing data. The handwritten lexer/token classifier in src/main/sql-parser.cjs restricts the UI to single read-only SELECT or EXPLAIN QUERY PLAN SELECT statements. SQLite is still the execution and optimization engine; this is not a custom database implementation. The result table is capped at 200 rows, and the query plan is produced by SQLite itself. The indexing experiment compares separate identical databases with and without a salary index, timing eight iterations after a warmup and displaying both execution plans. Exact timing figures vary by machine.
+
+## Phase 8 — Engineering Workspace
+
+Open the **file/report icon**. Save snapshots of network experiments, CPU/memory simulations, or SQL indexing benchmarks with your own title and explanatory notes. The local SQLite reports table retains up to 100 items. Select a report to review, delete or export through the native Save dialog as Markdown. No mandatory cloud account, external API or hosting service is required. Note that this early snapshot format includes structured measurements, not every chart and step in the underlying module. Phase 9 will include further hardening and performance QA.

@@ -467,6 +467,13 @@ app.whenReady().then(async () => {
           experiment.result.first.requests<1 || experiment.result.second.requests<1) {
         throw Error('Real CDP cache experiment failed: '+(experiment.error||'no requests'));
       }
+      const result=sqlLab.execute('SELECT COUNT(*) FROM employees');
+      if(result.rows[0][0]!==12000 || !result.plan.length)throw Error('SQL lab smoke failed');
+      const benchmark=sqlLab.benchmark();
+      if(benchmark.before.count!==benchmark.after.count)throw Error('SQL index result mismatch');
+      store.saveReport(validateReport({kind:'sql',title:'Index',notes:'Measured',data:benchmark}));
+      store.flush();
+      if(!store.reports().some(x=>x.title==='Index'))throw Error('Workspace report storage failed');
       const cpu=schedule([{arrival:0,burst:5},{arrival:1,burst:2}],'rr',2);
       const memory=replacePages([1,2,1,3],2,'lru');
       if(cpu.results.length!==2 || memory.faults!==3)throw Error('OS algorithm smoke assertion failed');
