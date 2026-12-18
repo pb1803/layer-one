@@ -6,7 +6,9 @@ function validateReport(input){
  if(typeof input.title!=='string'||!input.title.trim()||input.title.length>120)throw Error('Title must be 1-120 characters');
  if(typeof input.notes!=='string'||input.notes.length>2000)throw Error('Notes too long');
  if(!input.data||typeof input.data!=='object'||Array.isArray(input.data))throw Error('Invalid report data');
- const out={kind:input.kind,title:input.title.trim(),notes:input.notes.trim(),data:input.data,createdAt:Date.now()};
+ const sanitizedData=JSON.parse(JSON.stringify(input.data));
+ if(input.kind==='network' && typeof sanitizedData.url==='string')sanitizedData.url=redactUrl(sanitizedData.url);
+ const out={kind:input.kind,title:input.title.trim(),notes:input.notes.trim(),data:sanitizedData,createdAt:Date.now()};
  if(JSON.stringify(out).length>10000)throw Error('Report is too large');
  return out;
 }
