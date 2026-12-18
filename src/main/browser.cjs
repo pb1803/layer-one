@@ -2,6 +2,7 @@
 const path = require('node:path');
 const { app, BrowserWindow, WebContentsView, ipcMain, session } = require('electron');
 const { parseAddress } = require('./address.cjs');
+const {DEFAULT_PREFS,normalizePreferences,searchUrl,validateTabTitle}=require('./browser-preferences.cjs');
 const { createStore } = require('./store.cjs');
 const { createCapture } = require('./network.cjs');
 const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiments.cjs');
@@ -14,6 +15,7 @@ const fs=require('node:fs');
 const {dialog}=require('electron');
 
 const CHROME_HEIGHT = 112;
+const SIDE_RAIL_WIDTH = 66;
 const MAX_TABS = 30;
 const SIDEBAR_WIDTH = 400;
 const START_PAGE = 'layerone://newtab';
@@ -22,6 +24,9 @@ let tabs = [];
 let activeId = null;
 let nextId = 1;
 let store = null;
+let preferences={...DEFAULT_PREFS};
+let findState={visible:false,query:'',matches:0,active:0};
+let currentDownload=null;
 let panel = null; // 'network', 'bookmarks', 'history', 'downloads'
 let refreshTimer = null;
 let osMetricsTimer = null;
@@ -37,14 +42,17 @@ const allowedCommands = new Set([
   'stop', 'home', 'toggle-devtools', 'toggle-bookmark', 'delete-bookmark',
   'clear-history', 'open-panel', 'clear-network',
   'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
-  'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report'
+  'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
+  'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
 function tabSnapshot(tab) {
   const wc = tab.view?.webContents;
   return {
-    id: tab.id, title: tab.title, url: tab.url, loading: tab.loading,
+    id: tab.id, title: validateTabTitle(tab.title), url: tab.url, loading: tab.loading,
+    muted: Boolean(wc && !wc.isDestroyed() && wc.isAudioMuted()),
+    zoom: wc && !wc.isDestroyed() ? wc.getZoomFactor() : preferences.zoomFactor,
     canGoBack: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoBack()),
     canGoForward: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoForward()),
     error: tab.error || null
@@ -58,7 +66,8 @@ function snapshot() {
     network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
     experiment, experimentHistory:store?.experiments() || [],
     osMetrics:panel === 'os' ? osMetrics : [],osLabResult,
-    sqlState, reports:store?.reports()||[]
+    sqlState, reports:store?.reports()||[],preferences,findState,currentDownload,
+    browserInfo:{version:app.getVersion(),engine:process.versions.chrome,electron:process.versions.electron}
   };
 }
 function broadcast() {
@@ -80,7 +89,7 @@ function sizeView(view) {
   const [width, height] = windowRef.getContentSize();
   const reserve = panel ? Math.min(SIDEBAR_WIDTH, Math.floor(width * 0.48)) : 0;
   view.setBounds({
-    x: 0, y: CHROME_HEIGHT, width: Math.max(0, width - reserve),
+    x: SIDE_RAIL_WIDTH, y: CHROME_HEIGHT, width: Math.max(0, width - reserve - SIDE_RAIL_WIDTH),
     height: Math.max(0, height - CHROME_HEIGHT)
   });
 }
@@ -163,6 +172,10 @@ function attachBrowser(tab) {
     if ((panel === 'network' || panel === 'experiments' || tab.experimentRunning) && tab.id === activeId && tab.capture.ingest(method, params)) scheduleBroadcast();
   });
   wc.debugger.on('detach', () => scheduleBroadcast());
+  wc.setZoomFactor(preferences.zoomFactor);
+  wc.on('found-in-page', (_event,result)=>{
+    findState={...findState,matches:result.matches||0,active:result.activeMatchOrdinal||0};broadcast();
+  });
   wc.on('before-input-event', (event, input) => {
     if (!(input.control || input.meta) || input.type !== 'keyDown') return;
     const key = input.key.toLowerCase();
@@ -176,6 +189,12 @@ function attachBrowser(tab) {
       event.preventDefault(); closeTab(tab.id);
     } else if (key === 'r') {
       event.preventDefault(); wc.reload();
+    } else if (key === 'f') {
+      event.preventDefault();
+      windowRef?.webContents.send('layer-one:show-find');
+      windowRef?.webContents.focus();
+    } else if (key === 'd') {
+      event.preventDefault();bookmarkCurrent();
     }
   });
   guardRemoteView(wc, url => createTab(url));
@@ -218,12 +237,14 @@ async function navigate(tab, input) {
   if (result.kind === 'blocked') { tab.error = result.reason; broadcast(); return; }
   tab.error = null;
   const view = attachBrowser(tab);
-  tab.url = result.url;
-  tab.title = result.kind === 'search' ? 'Search' : new URL(result.url).hostname;
+  const target = result.kind==='search' ? searchUrl(input,preferences.searchEngine) : result.url;
+  if(!target)return;
+  tab.url = target;
+  tab.title = result.kind === 'search' ? 'Search' : new URL(target).hostname;
   layout();
   saveSession();
   broadcast();
-  try { await view.webContents.loadURL(result.url); }
+  try { await view.webContents.loadURL(target); }
   catch (error) { tab.error = String(error.message || error); broadcast(); }
 }
 function createTab(url = null) {
@@ -341,6 +362,48 @@ async function dispatch(command, payload = {}) {
   }
   switch (command) {
     case 'new-tab': createTab(); break;
+    case 'duplicate-tab': if(tab && /^https?:\/\//.test(tab.url))createTab(tab.url);break;
+    case 'toggle-mute': if(tab?.view){
+      const wc=tab.view.webContents;wc.setAudioMuted(!wc.isAudioMuted());break;
+    }break;
+    case 'zoom': {
+      const value=Number(payload.value);
+      if(!Number.isFinite(value)||value<0.5||value>2)throw Error('Zoom must be between 50% and 200%');
+      preferences=normalizePreferences({...preferences,zoomFactor:value});
+      store.savePreferences(preferences);
+      for(const item of tabs)if(item.view&&!item.view.webContents.isDestroyed())item.view.webContents.setZoomFactor(preferences.zoomFactor);
+      break;
+    }
+    case 'set-preferences':{
+      preferences=normalizePreferences({...preferences,...payload.updates});
+      store.savePreferences(preferences);
+      for(const item of tabs)if(item.view&&!item.view.webContents.isDestroyed())item.view.webContents.setZoomFactor(preferences.zoomFactor);
+      break;
+    }
+    case 'find':{
+      if(!tab?.view)break;
+      const wc=tab.view.webContents;
+      if(payload.close){
+        wc.stopFindInPage('clearSelection');findState={visible:false,query:'',matches:0,active:0};
+      }else{
+        const query=typeof payload.query==='string'?payload.query.slice(0,160):'';
+        findState={...findState,visible:true,query};
+        if(query)wc.findInPage(query,{forward:payload.forward!==false,findNext:Boolean(payload.next)});
+        else {wc.stopFindInPage('clearSelection');findState={visible:true,query:'',matches:0,active:0};}
+      }
+      break;
+    }
+    case 'clear-browsing-data':{
+      if(!Array.isArray(payload.kinds)||!payload.kinds.length)throw Error('Choose data to clear');
+      const kinds=payload.kinds.filter(x=>['history','cache','cookies'].includes(x));
+      if(!kinds.length)throw Error('Unsupported data type');
+      if(kinds.includes('history'))store.clearHistory();
+      const ses=session.fromPartition('persist:layer-one');
+      if(kinds.includes('cache'))await ses.clearCache();
+      if(kinds.includes('cookies'))await ses.clearStorageData({storages:['cookies','localstorage','indexdb','serviceworkers']});
+      break;
+    }
+    case 'get-page-details':break;
     case 'close-tab': closeTab(safeId(payload.id) || activeId); break;
     case 'activate-tab': activateTab(safeId(payload.id)); break;
     case 'navigate': await navigate(tab, payload.input); break;
@@ -405,6 +468,13 @@ async function dispatch(command, payload = {}) {
 function registerDownloads() {
   const ses = session.fromPartition('persist:layer-one');
   ses.on('will-download', (_event, item) => {
+    currentDownload={filename:item.getFilename(),url:item.getURL(),percent:0,state:'progressing'};
+    broadcast();
+    item.on('updated',()=>{
+      const total=item.getTotalBytes();
+      currentDownload={...currentDownload,percent:total>0?Math.min(100,Math.round(100*item.getReceivedBytes()/total)):0,state:item.isPaused()?'paused':'progressing'};
+      scheduleBroadcast();
+    });
     // Let Electron display the operating system Save dialog: no silent writes.
     if (typeof item.setSaveDialogOptions === 'function') {
       item.setSaveDialogOptions({ title: 'Save file — Layer One' });
@@ -412,6 +482,7 @@ function registerDownloads() {
     const source = item.getURL();
     const filename = item.getFilename();
     item.once('done', (_e, state) => {
+      currentDownload={filename,url:source,state,percent:state==='completed'?100:currentDownload?.percent||0};
       store.download(filename, source, state);
       broadcast();
     });
@@ -443,7 +514,7 @@ function createWindow() {
   if (!app.isPackaged && process.env.LAYER_ONE_DEV_URL === 'http://127.0.0.1:5173') void windowRef.loadURL(process.env.LAYER_ONE_DEV_URL);
   else void windowRef.loadFile(path.join(__dirname, '../../dist/index.html'));
   const previous = store.getSession();
-  if (Array.isArray(previous?.tabs) && previous.tabs.length) {
+  if (preferences.restoreTabs && Array.isArray(previous?.tabs) && previous.tabs.length) {
     for (const url of previous.tabs.slice(0, 20)) {
       if (parseAddress(url).kind === 'url') createTab(url);
     }
@@ -455,6 +526,7 @@ function createWindow() {
 app.whenReady().then(async () => {
   if (process.env.NODE_ENV === 'development') console.log('Layer One development build');
   store = await createStore(app.getPath('userData'));
+  preferences=normalizePreferences(store.getPreferences());
   sqlLab = createSqlRunner({timeoutMs:15000});
   await sqlLab.ready;
   installSessionGuards(session.defaultSession);

@@ -89,6 +89,15 @@ async function createStore(directory) {
       execute('DELETE FROM reports WHERE id NOT IN (SELECT id FROM reports ORDER BY id DESC LIMIT 100)');
     },
     deleteReport(id){execute('DELETE FROM reports WHERE id=?',[id]);},
+    getPreferences(){
+      try{
+        const row=query("SELECT value FROM settings WHERE key='preferences'")[0];
+        return row?JSON.parse(row.value):null;
+      }catch{return null;}
+    },
+    savePreferences(value){
+      execute("INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)",[JSON.stringify(value)]);
+    },
     getSession() {
       try {
         const row = query("SELECT value FROM settings WHERE key='session'")[0];
