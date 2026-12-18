@@ -422,7 +422,9 @@ app.whenReady().then(async () => {
       if (!tab || tab.error || tab.view?.webContents.getURL() !== process.env.LAYER_ONE_SMOKE_URL) {
         throw Error('Failed to navigate smoke test page');
       }
-      await new Promise(resolve=>windowRef.webContents.once('did-finish-load',resolve));
+      if (windowRef.webContents.isLoadingMainFrame()) {
+        await new Promise(resolve=>windowRef.webContents.once('did-finish-load',resolve));
+      }
       const rendered=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.browser-chrome') && document.querySelector('.nav-end'))");
       if (!rendered) throw Error('React browser chrome did not render');
       setPanel('experiments');
