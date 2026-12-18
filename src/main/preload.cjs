@@ -5,7 +5,8 @@ const commands = new Set([
   'new-tab', 'close-tab', 'activate-tab', 'navigate', 'back', 'forward', 'reload',
   'stop', 'home', 'toggle-devtools', 'toggle-bookmark', 'delete-bookmark',
   'clear-history', 'open-panel', 'clear-network',
-  'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments'
+  'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
+  'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report'
 ]);
 function subscribe(channel, callback) {
   if (typeof callback !== 'function') return () => {};

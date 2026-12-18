@@ -24,7 +24,7 @@ async function createSqlLab(){
   const parsed=parseReadOnly(input);
   const start=performance.now();
   const isExplain=parsed.explain;
-  const query=isExplain?parsed.sql.slice(18).trim():parsed.sql;
+  const query=isExplain?parsed.sql.replace(/^EXPLAIN\s+QUERY\s+PLAN\s+/i,''):parsed.sql;
   const plan=result('EXPLAIN QUERY PLAN '+query).rows;
   const data=isExplain?{columns:['id','parent','notused','detail'],rows:plan,limited:false}:result(parsed.sql);
   return {...data,plan,sql:parsed.sql,tokenCount:parsed.tokens.length,durationMs:Number((performance.now()-start).toFixed(3))};

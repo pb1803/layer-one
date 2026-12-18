@@ -7,6 +7,10 @@ const { createCapture } = require('./network.cjs');
 const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiments.cjs');
 const { schedule, replacePages } = require('./os-lab.cjs');
 const { sanitizeMetrics } = require('./os-metrics.cjs');
+const {createSqlLab}=require('./sql-lab.cjs');
+const {validateReport,reportMarkdown}=require('./reports.cjs');
+const fs=require('node:fs');
+const {dialog}=require('electron');
 
 const CHROME_HEIGHT = 112;
 const SIDEBAR_WIDTH = 400;
@@ -23,12 +27,15 @@ let osMetrics = [];
 let osLabResult = null;
 let experiment = { status:'idle', mode:null, profile:null, message:null, error:null, result:null };
 let experimentRunning = false;
+let sqlLab=null,sqlState={status:'ready',queryResult:null,benchmark:null,error:null};
+let workspaceSelection=null;
 
 const allowedCommands = new Set([
   'new-tab', 'close-tab', 'activate-tab', 'navigate', 'back', 'forward', 'reload',
   'stop', 'home', 'toggle-devtools', 'toggle-bookmark', 'delete-bookmark',
   'clear-history', 'open-panel', 'clear-network',
-  'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments'
+  'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
+  'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -48,7 +55,8 @@ function snapshot() {
     downloads: store?.downloads() || [],
     network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
     experiment, experimentHistory:store?.experiments() || [],
-    osMetrics:panel === 'os' ? osMetrics : [],osLabResult
+    osMetrics:panel === 'os' ? osMetrics : [],osLabResult,
+    sqlState, reports:store?.reports()||[]
   };
 }
 function broadcast() {
@@ -339,13 +347,38 @@ async function dispatch(command, payload = {}) {
     case 'clear-history': store.clearHistory(); break;
     case 'open-panel':
       if (payload.name === null) { panel=null; setPanel(null); }
-      else if (['network', 'experiments', 'os', 'bookmarks', 'history', 'downloads'].includes(payload.name)) setPanel(payload.name);
+      else if (['network', 'experiments', 'os', 'sql', 'workspace', 'bookmarks', 'history', 'downloads'].includes(payload.name)) setPanel(payload.name);
       break;
     case 'clear-network': tab?.capture.clear(); break;
     case 'start-experiment':
       await launchExperiment(payload.mode,payload.profile || 'fast3g');
       break;
     case 'clear-experiments':store.clearExperiments();break;
+    case 'sql-query':
+      try{
+        sqlState={...sqlState,status:'ready',queryResult:sqlLab.execute(payload.sql),error:null};
+      }catch(error){sqlState={...sqlState,status:'error',error:String(error.message||error)};}
+      break;
+    case 'sql-benchmark':
+      try{
+        sqlState={...sqlState,status:'ready',benchmark:sqlLab.benchmark(),error:null};
+      }catch(error){sqlState={...sqlState,status:'error',error:String(error.message||error)};}
+      break;
+    case 'save-report':store.saveReport(validateReport(payload.report));break;
+    case 'delete-report':
+      if(!Number.isSafeInteger(payload.id)||payload.id<1)throw Error('Invalid report ID');
+      store.deleteReport(payload.id);break;
+    case 'export-report':{
+      if(!Number.isSafeInteger(payload.id)||payload.id<1)throw Error('Invalid report ID');
+      const report=store.reports().find(x=>x.id===payload.id);
+      if(!report)throw Error('Report not found');
+      const output=await dialog.showSaveDialog(windowRef,{
+        title:'Export Layer One report',defaultPath:'layer-one-report.md',
+        filters:[{name:'Markdown',extensions:['md']}]
+      });
+      if(!output.canceled&&output.filePath)fs.writeFileSync(output.filePath,reportMarkdown(report),'utf8');
+      break;
+    }
     case 'run-scheduler':
       osLabResult={kind:'scheduler',data:schedule(payload.jobs,payload.algorithm,payload.quantum===undefined?2:payload.quantum)};
       break;
@@ -402,6 +435,7 @@ function createWindow() {
 }
 app.whenReady().then(async () => {
   store = await createStore(app.getPath('userData'));
+  sqlLab = await createSqlLab();
   registerDownloads();
   ipcMain.handle('layer-one:get-state', event => {
     if (event.sender !== windowRef?.webContents) throw new Error('Unauthorized caller');
@@ -448,5 +482,5 @@ app.whenReady().then(async () => {
   }
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 }).catch(error => { console.error('Layer One startup failed', error); app.quit(); });
-app.on('before-quit', () => { saveSession(); store?.flush(); });
+app.on('before-quit', () => { saveSession(); store?.flush(); sqlLab?.close(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

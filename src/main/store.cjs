@@ -22,6 +22,7 @@ async function createStore(directory) {
   db.run('CREATE TABLE IF NOT EXISTS downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL, url TEXT NOT NULL, state TEXT NOT NULL, recorded_at INTEGER NOT NULL)');
   db.run('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   db.run('CREATE TABLE IF NOT EXISTS experiments (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL, created_at INTEGER NOT NULL)');
+  db.run('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)');
   let dirty = false;
   let timer = null;
   function flush() {
@@ -78,6 +79,16 @@ async function createStore(directory) {
       execute('DELETE FROM experiments WHERE id NOT IN (SELECT id FROM experiments ORDER BY id DESC LIMIT 20)');
     },
     clearExperiments(){execute('DELETE FROM experiments');},
+    reports(){
+      return query('SELECT id, payload FROM reports ORDER BY id DESC LIMIT 100').flatMap(row=>{
+        try{return [{id:row.id,...JSON.parse(row.payload)}];}catch{return [];}
+      });
+    },
+    saveReport(report){
+      execute('INSERT INTO reports(kind,payload,created_at) VALUES(?,?,?)',[report.kind,JSON.stringify(report),report.createdAt]);
+      execute('DELETE FROM reports WHERE id NOT IN (SELECT id FROM reports ORDER BY id DESC LIMIT 100)');
+    },
+    deleteReport(id){execute('DELETE FROM reports WHERE id=?',[id]);},
     getSession() {
       try {
         const row = query("SELECT value FROM settings WHERE key='session'")[0];
