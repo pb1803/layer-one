@@ -14,7 +14,8 @@ const {validateReport,reportMarkdown}=require('./reports.cjs');
 const fs=require('node:fs');
 const {dialog}=require('electron');
 
-const CHROME_HEIGHT = 112;
+const BASE_CHROME_HEIGHT = 112;
+function chromeHeight(){return preferences.showBookmarksBar?144:BASE_CHROME_HEIGHT;}
 const SIDE_RAIL_WIDTH = 66;
 const MAX_TABS = 30;
 const SIDEBAR_WIDTH = 400;
@@ -89,8 +90,8 @@ function sizeView(view) {
   const [width, height] = windowRef.getContentSize();
   const reserve = panel ? Math.min(SIDEBAR_WIDTH, Math.floor(width * 0.48)) : 0;
   view.setBounds({
-    x: SIDE_RAIL_WIDTH, y: CHROME_HEIGHT, width: Math.max(0, width - reserve - SIDE_RAIL_WIDTH),
-    height: Math.max(0, height - CHROME_HEIGHT)
+    x: SIDE_RAIL_WIDTH, y: chromeHeight(), width: Math.max(0, width - reserve - SIDE_RAIL_WIDTH),
+    height: Math.max(0, height - chromeHeight())
   });
 }
 function layout() {
@@ -371,6 +372,7 @@ async function dispatch(command, payload = {}) {
       if(!Number.isFinite(value)||value<0.5||value>2)throw Error('Zoom must be between 50% and 200%');
       preferences=normalizePreferences({...preferences,zoomFactor:value});
       store.savePreferences(preferences);
+      layout();
       for(const item of tabs)if(item.view&&!item.view.webContents.isDestroyed())item.view.webContents.setZoomFactor(preferences.zoomFactor);
       break;
     }
