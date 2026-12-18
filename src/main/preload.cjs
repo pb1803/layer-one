@@ -9,6 +9,12 @@ contextBridge.exposeInMainWorld('layerOne', Object.freeze({
     return ipcRenderer.invoke('layer-one:command', command, payload);
   },
   getState: () => ipcRenderer.invoke('layer-one:get-state'),
+  onFocusAddress: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = () => callback();
+    ipcRenderer.on('layer-one:focus-address', listener);
+    return () => ipcRenderer.removeListener('layer-one:focus-address', listener);
+  },
   onState: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, state) => callback(state);
