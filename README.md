@@ -10,8 +10,8 @@ A Chromium-based desktop browser with first-class **Network X-Ray** diagnostics 
 | 2 — Browser core | Implemented | Chromium WebContentsView, tab controls, navigation, shortcuts, URL lexer/parser |
 | 3 — Persistent browser | Implemented | Local SQLite, bookmarks, history, session restoration, download records |
 | 4 — Network X-Ray | Implemented | Real CDP request/response events, status, protocol, bytes, latency, filtering, selected request details |
-| 5 — Networking experiments | Pending | Repeatable cache/throttling/network experiments |
-| 6 — OS Explorer | Pending | Process and resource metrics, scheduling labs |
+| 5 — Networking experiments | Implemented | Real two-pass cache/throttling comparisons, saved measurements, reset logic |
+| 6 — OS Explorer | Implemented | Electron process telemetry; five CPU scheduling and three page-replacement algorithms |
 | 7 — SQL Laboratory | Pending | Local SQL engine, explain plans |
 | 8 — Engineering workspace | Pending | Experiment/report storage and export |
 | 9 — Hardening | Pending | Browser security testing, permission controls, performance |
@@ -86,3 +86,27 @@ tests/
 ## Developer commands
 
 \`npm run dev\` starts Vite and Electron. \`npm test\` checks the URL lexer, network assembler and SQLite persistence. \`npm run build\` checks TypeScript and produces the frontend bundle.
+
+## Phase 5 — Network Experiment Lab
+
+Open a website, choose the **flask icon** in the toolbar, and run either a **Cache comparison** or a **Network profile comparison**.
+
+- Cache: forced reload bypassing cache vs subsequent regular reload (cache enabled). The first condition does **not** explicitly erase the shared cache, and caching is controlled by server headers, so results depend on the site.
+- Profiles: unthrottled vs emulated Fast 3G (150 ms latency, 1.6 Mbps download) or Slow 3G (400 ms latency, 400 Kbps download). Chromium emulates network conditions on the inspected page only.
+- Results include wall-clock page load time, observed CDP requests, completed requests, errors, encoded transferred bytes, mean per-request time and cache/service-worker hits.
+- The experiment runs two sequential reloads; the main-frame load completion event ends each timed pass. It samples request events for 250 ms afterward. The samples are **not** claims about Lighthouse metrics or real mobile radio performance.
+- Results are stored locally in SQLite (up to 20). Conditions are restored on completion or failure; the experiment has a timeout.
+
+The measurement collection is deliberately bounded. The app does not store request or response bodies. Repeating runs and comparing medians provides more confidence than interpreting one sample.
+
+## Phase 6 — OS Explorer
+
+Click the **CPU icon** in the toolbar. Three views are available:
+
+1. **Processes:** actual Electron/Chromium process ID, type, CPU interval percentage and working-set memory refreshed every 1.5 seconds. Metrics are local and may vary by operating system; a total memory sum may double-count shared memory pages.
+2. **Scheduling:** handwritten FCFS, SJF, preemptive SRTF, Round Robin and non-preemptive Priority scheduling. Input arrival time, burst length and optional priority; inspect the Gantt chart, waiting time, turnaround time and utilization. All units are simulated.
+3. **Memory:** handwritten FIFO, LRU and Optimal page replacement, with frame-by-frame visualization of page faults, hits and evictions. Optimal requires future knowledge and is only a theoretical benchmark.
+
+Pure algorithm modules are in `src/main/os-lab.cjs`, network experiment logic in `src/main/experiments.cjs`, metric normalization in `src/main/os-metrics.cjs`, and corresponding UI panels in `src/renderer/OsPanel.tsx` and `src/renderer/ExperimentsPanel.tsx`.
+
+Unit tests cover correctness, invalid inputs, experiment driver cleanup and metrics normalization. GitHub Actions checks tests, TypeScript and frontend build. **A native desktop manual smoke test still remains necessary**, including real-world website and performance compatibility checks.
