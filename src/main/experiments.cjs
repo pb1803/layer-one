@@ -57,10 +57,10 @@ async function runExperiment({ mode, profile='fast3g', driver, onProgress=()=>{}
   let first,second, primaryError=null;
   try{
     onProgress('Preparing baseline');
-    await driver.configure({cacheDisabled:false,profile:'normal'});
+    await driver.configure({cacheDisabled:mode==='throttle',profile:'normal'});
     first=await driver.measure({ignoreCache:mode==='cache',timeoutMs});
     onProgress(mode==='cache'?'Measuring with cache enabled':'Measuring under '+PROFILES[profile].name);
-    await driver.configure({cacheDisabled:false,profile:mode==='cache'?'normal':profile});
+    await driver.configure({cacheDisabled:mode==='throttle',profile:mode==='cache'?'normal':profile});
     second=await driver.measure({ignoreCache:false,timeoutMs});
     return {...compare(first,second,mode),profile:mode==='throttle'?profile:null};
   }catch(error){

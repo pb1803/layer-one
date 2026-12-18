@@ -110,3 +110,5 @@ Click the **CPU icon** in the toolbar. Three views are available:
 Pure algorithm modules are in `src/main/os-lab.cjs`, network experiment logic in `src/main/experiments.cjs`, metric normalization in `src/main/os-metrics.cjs`, and corresponding UI panels in `src/renderer/OsPanel.tsx` and `src/renderer/ExperimentsPanel.tsx`.
 
 Unit tests cover correctness, invalid inputs, experiment driver cleanup and metrics normalization. GitHub Actions checks tests, TypeScript and frontend build. **A native desktop manual smoke test still remains necessary**, including real-world website and performance compatibility checks.
+
+**Controlled throttling:** Both throttling passes disable Chromium HTTP cache through CDP to reduce cache-warming bias. Cache comparison instead uses a cache-bypassing forced reload followed by an ordinary cache-enabled reload. Background page activity and network fluctuations remain possible confounders.

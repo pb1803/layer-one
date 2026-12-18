@@ -41,3 +41,15 @@ test('failed experiment always resets driver',async()=>{
   }}),/fail/);
   assert.equal(reset,1);
 });
+
+test('throttling comparison disables cache on both runs',async()=>{
+  const config=[];
+  const driver={
+    configure:async x=>config.push(x),
+    measure:async()=>({elapsedMs:200,transferredBytes:800}),
+    reset:async()=>{}
+  };
+  await runExperiment({mode:'throttle',profile:'slow3g',driver});
+  assert.deepEqual(config.map(c=>c.cacheDisabled),[true,true]);
+  assert.deepEqual(config.map(c=>c.profile),['normal','slow3g']);
+});
