@@ -12,6 +12,10 @@ on:
       - 'vite.config.ts'
       - '.github/workflows/windows-release.yml'
 
+concurrency:
+  group: layer-one-windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 permissions:
   contents: write
 jobs:

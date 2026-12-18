@@ -203,3 +203,9 @@ The Windows installer and portable EXE are produced by the `Windows Installer` w
 ## Remaining real-world acceptance
 
 Source-level feature completion does not mean production/browser parity. Before everyday use, run a manual Windows compatibility pass with varied websites and services, tabs, downloads, scaling, settings, export dialogs, memory usage, and the consent/security flow. Extensions, password vault, sync, DRM, browser autofill, and a complete privacy model are outside the current alpha's verified scope.
+
+## Windows chrome and release discipline
+
+The Windows build integrates Electron's hidden titlebar overlay with the top tab strip, keeping native window controls intact. The layout leaves room for Windows system controls and uses a drag region only on noninteractive background space. On other platforms the standard window frame is retained. Manual Windows DPI/high-contrast testing is still necessary.
+
+The Windows installer workflow uses GitHub Actions concurrency to cancel superseded main-branch packaging jobs so users download the latest verified commit rather than an intermediate build. The latest artifacts are in the [Windows Installer workflow](https://github.com/pb1803/layer-one/actions/workflows/windows-release.yml).
