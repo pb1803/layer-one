@@ -28,6 +28,7 @@ let store = null;
 let preferences={...DEFAULT_PREFS};
 let findState={visible:false,query:'',matches:0,active:0};
 let currentDownload=null;
+const recentlyClosed=[];
 let panel = null; // 'network', 'bookmarks', 'history', 'downloads'
 let refreshTimer = null;
 let osMetricsTimer = null;
@@ -44,7 +45,8 @@ const allowedCommands = new Set([
   'clear-history', 'open-panel', 'clear-network',
   'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
   'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
-  'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details'
+  'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details',
+  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -68,7 +70,8 @@ function snapshot() {
     experiment, experimentHistory:store?.experiments() || [],
     osMetrics:panel === 'os' ? osMetrics : [],osLabResult,
     sqlState, reports:store?.reports()||[],preferences,findState,currentDownload,
-    browserInfo:{version:app.getVersion(),engine:process.versions.chrome,electron:process.versions.electron}
+    browserInfo:{version:app.getVersion(),engine:process.versions.chrome,electron:process.versions.electron},
+    recentlyClosedCount:recentlyClosed.length
   };
 }
 function broadcast() {
@@ -178,12 +181,33 @@ function attachBrowser(tab) {
     findState={...findState,matches:result.matches||0,active:result.activeMatchOrdinal||0};broadcast();
   });
   wc.on('before-input-event', (event, input) => {
-    if (!(input.control || input.meta) || input.type !== 'keyDown') return;
+    if(input.type!=='keyDown')return;
+    if(input.alt && !input.control && !input.meta){
+      const current=view.webContents;
+      if(input.key==='ArrowLeft'&&current.navigationHistory.canGoBack()){event.preventDefault();current.navigationHistory.goBack();}
+      if(input.key==='ArrowRight'&&current.navigationHistory.canGoForward()){event.preventDefault();current.navigationHistory.goForward();}
+      return;
+    }
+    if(!(input.control||input.meta))return;
     const key = input.key.toLowerCase();
-    if (key === 'l') {
+    if (key === 'tab' && !input.shift) {
+      event.preventDefault();
+      if(tabs.length>1){
+        const index=tabs.findIndex(t=>t.id===activeId);
+        activateTab(tabs[(index+1)%tabs.length].id);
+      }
+    }else if (key === 'Tab' && input.shift) {
+      event.preventDefault();
+      if(tabs.length>1){
+        const index=tabs.findIndex(t=>t.id===activeId);
+        activateTab(tabs[(index+tabs.length-1)%tabs.length].id);
+      }
+    }else if (key === 'l') {
       event.preventDefault();
       windowRef?.webContents.focus();
       windowRef?.webContents.send('layer-one:focus-address');
+    } else if (key === 't' && input.shift) {
+      event.preventDefault();reopenClosedTab();
     } else if (key === 't') {
       event.preventDefault(); createTab();
     } else if (key === 'w') {
@@ -196,6 +220,8 @@ function attachBrowser(tab) {
       windowRef?.webContents.focus();
     } else if (key === 'd') {
       event.preventDefault();bookmarkCurrent();
+    } else if (input.alt && key === 'arrowleft') {
+      event.preventDefault();if(wc.navigationHistory.canGoBack())wc.navigationHistory.goBack();
     }
   });
   guardRemoteView(wc, url => createTab(url));
@@ -275,10 +301,18 @@ function activateTab(id) {
   void configureInspection();
   broadcast();
 }
+function reopenClosedTab(){
+  const url=recentlyClosed.pop();
+  if(url)createTab(url);
+}
 function closeTab(id) {
   const index = tabs.findIndex(tab => tab.id === id);
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
+  if(/^https?:\/\//.test(tab.url)){
+    recentlyClosed.push(tab.url);
+    while(recentlyClosed.length>25)recentlyClosed.shift();
+  }
   if (tab.view) {
     const wc = tab.view.webContents;
     if (tab.attached) windowRef.contentView.removeChildView(tab.view);
@@ -364,6 +398,7 @@ async function dispatch(command, payload = {}) {
   switch (command) {
     case 'new-tab': createTab(); break;
     case 'duplicate-tab': if(tab && /^https?:\/\//.test(tab.url))createTab(tab.url);break;
+    case 'reopen-closed-tab':reopenClosedTab();break;
     case 'toggle-mute': if(tab?.view){
       const wc=tab.view.webContents;wc.setAudioMuted(!wc.isAudioMuted());break;
     }break;
@@ -406,6 +441,34 @@ async function dispatch(command, payload = {}) {
       break;
     }
     case 'get-page-details':break;
+    case 'export-bookmarks':{
+      const output=await dialog.showSaveDialog(windowRef,{title:'Export bookmarks',defaultPath:'layer-one-bookmarks.json',filters:[{name:'JSON',extensions:['json']}]});
+      if(!output.canceled&&output.filePath){
+        fs.writeFileSync(output.filePath,JSON.stringify({format:'layer-one-bookmarks-v1',bookmarks:store.bookmarks().map(b=>({title:b.title,url:b.url}))},null,2),'utf8');
+      }
+      break;
+    }
+    case 'import-bookmarks':{
+      const result=await dialog.showOpenDialog(windowRef,{title:'Import Layer One bookmarks',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+      if(result.canceled||!result.filePaths[0])break;
+      const file=fs.statSync(result.filePaths[0]);
+      if(file.size>512000)throw Error('Bookmark file too large');
+      const contents=JSON.parse(fs.readFileSync(result.filePaths[0],'utf8'));
+      if(contents.format!=='layer-one-bookmarks-v1'||!Array.isArray(contents.bookmarks))throw Error('Not a Layer One bookmarks export');
+      for(const b of contents.bookmarks.slice(0,500)){
+        if(safeWebUrl(b?.url))store.addBookmark(b.url,String(b.title||b.url).slice(0,120));
+      }
+      break;
+    }
+    case 'capture-page':{
+      if(!tab?.view||tab.view.webContents.isDestroyed())throw Error('Open a website first');
+      const out=await dialog.showSaveDialog(windowRef,{title:'Save page screenshot',defaultPath:'layer-one-capture.png',filters:[{name:'PNG image',extensions:['png']}]});
+      if(!out.canceled&&out.filePath){
+        const shot=await tab.view.webContents.capturePage();
+        fs.writeFileSync(out.filePath,shot.toPNG());
+      }
+      break;
+    }
     case 'close-tab': closeTab(safeId(payload.id) || activeId); break;
     case 'activate-tab': activateTab(safeId(payload.id)); break;
     case 'navigate': await navigate(tab, payload.input); break;
@@ -434,11 +497,13 @@ async function dispatch(command, payload = {}) {
       break;
     case 'clear-experiments':store.clearExperiments();break;
     case 'sql-query':
+      sqlState={...sqlState,status:'running',error:null};broadcast();
       try{
         sqlState={...sqlState,status:'ready',queryResult:await sqlLab.execute(payload.sql),error:null};
       }catch(error){sqlState={...sqlState,status:'error',error:String(error.message||error)};}
       break;
     case 'sql-benchmark':
+      sqlState={...sqlState,status:'running',error:null};broadcast();
       try{
         sqlState={...sqlState,status:'ready',benchmark:await sqlLab.benchmark(),error:null};
       }catch(error){sqlState={...sqlState,status:'error',error:String(error.message||error)};}

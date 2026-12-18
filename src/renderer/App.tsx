@@ -14,7 +14,7 @@ import {
   Code2, Command, AlertCircle, LoaderCircle, Star, History,
   Download, Trash2, Activity, Bookmark, PanelRightClose,
   ArrowUpRight, Database, ListFilter, FlaskConical, Cpu, FileText,
-  PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp
+  PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen
 } from 'lucide-react';
 
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number };
@@ -37,6 +37,7 @@ type BrowserState = {
   sqlState: SqlState; reports: SavedReport[];
   preferences:Preferences;findState:{visible:boolean;query:string;matches:number;active:number};
   currentDownload:{filename:string;percent:number;state:string}|null;
+  recentlyClosedCount:number;
   browserInfo:{version:string;engine:string;electron:string};
 };
 type CommandName =
@@ -45,7 +46,8 @@ type CommandName =
   | 'delete-bookmark' | 'clear-history' | 'open-panel' | 'clear-network'
   | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory'
   | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report'
-  | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details';
+  | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details'
+  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
@@ -62,7 +64,7 @@ const empty: BrowserState = {
   sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
   preferences:{theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,compactTabs:false,zoomFactor:1},
   findState:{visible:false,query:'',matches:0,active:0},currentDownload:null,
-  browserInfo:{version:'1.0.0-alpha.2',engine:'Chromium',electron:'Electron'}
+  browserInfo:{version:'1.0.0-alpha.2',engine:'Chromium',electron:'Electron'},recentlyClosedCount:0
 };
 function formatBytes(n: number) {
   return n >= 1024 * 1024 ? (n / 1048576).toFixed(1) + ' MB'
@@ -291,7 +293,16 @@ export default function App() {
       const key=event.key.toLowerCase();
       if(key==='k'||key==='p'&&event.shiftKey){event.preventDefault();setPaletteOpen(true);}
       else if(key==='l'){event.preventDefault();addressRef.current?.focus();addressRef.current?.select();}
+      else if(key==='t'&&event.shiftKey){event.preventDefault();void onCommand('reopen-closed-tab');}
       else if(key==='t'){event.preventDefault();void onCommand('new-tab');}
+      else if(key==='Tab'.toLowerCase()){
+        event.preventDefault();
+        const index=state.tabs.findIndex(t=>t.id===state.activeId);
+        if(index>=0 && state.tabs.length>1){
+          const delta=event.shiftKey?-1:1;
+          void onCommand('activate-tab',{id:state.tabs[(index+delta+state.tabs.length)%state.tabs.length].id});
+        }
+      }
       else if(key==='w'){event.preventDefault();void onCommand('close-tab');}
       else if(key==='r'){event.preventDefault();void onCommand('reload');}
       else if(key==='f'){event.preventDefault();setFindOpen(true);}
@@ -304,7 +315,7 @@ export default function App() {
     };
     document.addEventListener('keydown',handler);
     return ()=>document.removeEventListener('keydown',handler);
-  },[onCommand,prefs.zoomFactor]);
+  },[onCommand,prefs.zoomFactor,state.tabs,state.activeId]);
   const panelAction=(name:string)=>run('open-panel',{name});
   const showStart=ready && isHome;
   const appClass=['app-shell','browser-v2',state.panel?'has-side-panel':'',prefs.compactTabs?'compact-tabs':'',prefs.showBookmarksBar?'has-bookmarks-bar':''].filter(Boolean).join(' ');
@@ -375,11 +386,15 @@ export default function App() {
          <div className="menu-title">LAYER ONE <span>Browser</span></div>
          <Menu.Item onSelect={()=>setPaletteOpen(true)} className="browser-menu-item"><Command size={16}/> Command palette <kbd>Ctrl K</kbd></Menu.Item>
          <Menu.Item onSelect={()=>run('duplicate-tab')} className="browser-menu-item"><Copy size={16}/> Duplicate tab</Menu.Item>
+         <Menu.Item disabled={!state.recentlyClosedCount} onSelect={()=>run('reopen-closed-tab')} className="browser-menu-item"><RotateCw size={16}/> Reopen closed tab <kbd>Ctrl Shift T</kbd></Menu.Item>
+         <Menu.Item onSelect={()=>run('capture-page')} className="browser-menu-item"><PanelsTopLeft size={16}/> Save page screenshot</Menu.Item>
          <Menu.Item onSelect={()=>run('toggle-mute')} className="browser-menu-item"><VolumeX size={16}/> {active?.muted?'Unmute':'Mute'} current tab</Menu.Item>
          <Menu.Separator className="browser-menu-separator"/>
          <Menu.Item onSelect={()=>panelAction('history')} className="browser-menu-item"><History size={16}/> History <kbd>Ctrl H</kbd></Menu.Item>
          <Menu.Item onSelect={()=>panelAction('downloads')} className="browser-menu-item"><Download size={16}/> Downloads <kbd>Ctrl J</kbd></Menu.Item>
          <Menu.Item onSelect={()=>panelAction('settings')} className="browser-menu-item"><Settings2 size={16}/> Settings</Menu.Item>
+         <Menu.Item onSelect={()=>run('export-bookmarks')} className="browser-menu-item"><Bookmark size={16}/> Export bookmarks</Menu.Item>
+         <Menu.Item onSelect={()=>run('import-bookmarks')} className="browser-menu-item"><BookOpen size={16}/> Import bookmarks</Menu.Item>
          <Menu.Separator className="browser-menu-separator"/>
          <div className="zoom-menu-row"><span>Page zoom</span>
           <button onClick={()=>run('zoom',{value:Math.max(.5,+(prefs.zoomFactor-.1).toFixed(2))})}>−</button>

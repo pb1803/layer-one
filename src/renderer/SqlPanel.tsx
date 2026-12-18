@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {Skeleton} from './ui/Primitives';
 import {Database,Play,BarChart3,Save} from 'lucide-react';
 export type SqlResult={columns:string[];rows:(string|number|null)[][];limited:boolean;plan:(string|number|null)[][];sql:string;durationMs:number;tokenCount:number};
 export type Benchmark={query:string;rows:number;before:{medianMs:number;count:number;plan:string[][]};after:{medianMs:number;count:number;plan:string[][]};ratio:number|null;note:string};
@@ -19,6 +20,7 @@ export function SqlPanel({state,run,benchmark,save}:{state:SqlState;run:(sql:str
    <textarea rows={7} spellCheck={false} value={query} onChange={event=>setQuery(event.target.value)}/></label>
   <button className="primary-action" onClick={()=>run(query)}><Play size={14}/> Execute SQL</button>
   {state.error&&<div className="lab-error" role="alert">{state.error}</div>}
+  {state.status==='running'&&<div className="query-skeleton"><Skeleton width={138} height={13}/>{Array.from({length:5},(_,i)=><div key={i}><Skeleton height={15} width="28%"/><Skeleton height={15} width="24%"/><Skeleton height={15} width="33%"/></div>)}</div>}
   {result&&<div className="sim-result">
    <div className="section-label">Query result · {result.durationMs} ms · {result.tokenCount} tokens</div>
    <div className="sql-results-scroll"><table className="sim-table"><thead><tr>{result.columns.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{result.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{String(cell??'NULL')}</td>)}</tr>)}</tbody></table></div>

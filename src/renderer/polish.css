@@ -228,3 +228,7 @@
  .newtab-sectiontitle>span{display:none}
  .newtab-footer{flex-direction:column}
 }
+
+.query-skeleton{display:flex;flex-direction:column;gap:13px;padding:16px;background:var(--surface-muted);border:1px solid var(--border);border-radius:12px;margin:15px 0}
+.query-skeleton>div{display:flex;gap:9px;align-items:center}
+.browser-menu-item[data-disabled]{opacity:.35;cursor:default}

@@ -11,6 +11,7 @@ export function CommandMenu({open,onOpenChange,onCommand,onNavigate,history,book
  useEffect(()=>{if(open){setQuery('');setSelected(0);}},[open]);
  const commands:CommandItem[]=[
    {id:'new',label:'New tab',description:'Open a clean workspace',icon:<Plus size={16}/>,action:()=>onCommand('new-tab'),shortcut:'Ctrl T'},
+   {id:'reopen',label:'Reopen closed tab',description:'Restore the last closed webpage',icon:<RefreshCw size={16}/>,action:()=>onCommand('reopen-closed-tab'),shortcut:'Ctrl Shift T'},
    {id:'refresh',label:'Reload active tab',description:'Refresh the current page',icon:<RefreshCw size={16}/>,action:()=>onCommand('reload'),shortcut:'Ctrl R'},
    {id:'network',label:'Network X-Ray',description:'Inspect live Chromium requests',icon:<PanelRight size={16}/>,action:()=>onCommand('open-panel',{name:'network'})},
    {id:'experiments',label:'Network experiments',description:'Test caching and network performance',icon:<FlaskConical size={16}/>,action:()=>onCommand('open-panel',{name:'experiments'})},
