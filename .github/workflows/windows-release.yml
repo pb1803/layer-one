@@ -29,6 +29,13 @@ jobs:
         run: npm run check
       - name: Build unsigned Windows installer and portable EXE
         run: npm run dist:win
+      - name: Check two executables and calculate SHA256
+        shell: pwsh
+        run: |
+          $executables = @(Get-ChildItem -Path release -Filter *.exe)
+          if ($executables.Count -lt 2) { throw "Expected NSIS installer and portable executable" }
+          $lines = $executables | ForEach-Object { "{0} *{1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+          Set-Content -Path release/SHA256SUMS.txt -Value $lines -Encoding utf8
       - name: Publish CI artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -37,6 +44,7 @@ jobs:
             release/*.exe
             release/*.yml
             release/*.blockmap
+            release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
       - name: Publish GitHub release on version tag

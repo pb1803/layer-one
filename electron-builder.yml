@@ -16,8 +16,8 @@ win:
       arch: [x64]
     - target: portable
       arch: [x64]
-  artifactName: 'Layer-One-${version}-${arch}-${ext}'
 nsis:
+  artifactName: 'Layer-One-${version}-Setup-${arch}.${ext}'
   oneClick: false
   perMachine: false
   allowElevation: false
@@ -25,6 +25,8 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Layer One
+portable:
+  artifactName: 'Layer-One-${version}-Portable-${arch}.${ext}'
 publish:
   provider: github
   owner: pb1803
