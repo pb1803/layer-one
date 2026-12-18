@@ -1,8 +1,7 @@
 {
   "name": "layer-one",
-  "version": "0.2.0",
-  "private": true,
-  "description": "Layer One — Chromium-powered engineer browser",
+  "version": "1.0.0-alpha.1",
+  "description": "Layer One — Chromium engineering browser with network, OS and SQL labs",
   "main": "src/main/browser.cjs",
   "scripts": {
     "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on tcp:5173 && cross-env LAYER_ONE_DEV_URL=http://127.0.0.1:5173 electron .\"",
@@ -10,7 +9,9 @@
     "test": "node --test tests/*.test.cjs",
     "start": "electron .",
     "check": "npm run test && npm run build",
-    "smoke:desktop": "node scripts/electron-smoke.cjs"
+    "smoke:desktop": "node scripts/electron-smoke.cjs",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:dir": "electron-builder --dir --publish never"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -25,9 +26,13 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
-    "electron": "^33.2.1",
+    "electron": "45.8.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
-    "wait-on": "^8.0.1"
-  }
+    "wait-on": "^8.0.1",
+    "electron-builder": "^26.0.12"
+  },
+  "productName": "Layer One",
+  "author": "Layer One contributors",
+  "license": "MIT"
 }

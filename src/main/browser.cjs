@@ -7,6 +7,7 @@ const { createCapture } = require('./network.cjs');
 const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiments.cjs');
 const { schedule, replacePages } = require('./os-lab.cjs');
 const { sanitizeMetrics } = require('./os-metrics.cjs');
+const {safeWebUrl,installSessionGuards,guardRemoteView}=require('./security.cjs');
 const {createSqlLab}=require('./sql-lab.cjs');
 const {validateReport,reportMarkdown}=require('./reports.cjs');
 const fs=require('node:fs');
@@ -176,13 +177,15 @@ function attachBrowser(tab) {
       event.preventDefault(); wc.reload();
     }
   });
-  wc.setWindowOpenHandler(({ url }) => {
-    const result = parseAddress(url);
-    if (result.kind === 'url') createTab(result.url);
-    return { action: 'deny' };
+  guardRemoteView(wc, url => createTab(url));
+  wc.on('render-process-gone', (_event, details) => {
+    tab.error='Website renderer stopped ('+String(details?.reason||'unknown')+'). Try reloading or opening a new tab.';
+    tab.loading=false;
+    broadcast();
   });
-  wc.on('will-navigate', (event, url) => {
-    if (parseAddress(url).kind !== 'url') event.preventDefault();
+  wc.on('unresponsive', () => {
+    tab.error='This website is not responding. You can stop loading or close the tab.';
+    broadcast();
   });
   wc.on('page-title-updated', (_e, title) => { tab.title = title || 'Untitled'; broadcast(); });
   wc.on('did-start-loading', () => { tab.loading = true; tab.error = null; updateTab(tab); });
@@ -206,6 +209,11 @@ async function navigate(tab, input) {
   if (!tab || typeof input !== 'string' || input.length > 4096) return;
   const result = parseAddress(input);
   if (result.kind === 'empty') return;
+  if (result.kind==='url' && !safeWebUrl(result.url)) {
+    tab.error='Blocked unsupported or unsafe destination.';
+    broadcast();
+    return;
+  }
   if (result.kind === 'blocked') { tab.error = result.reason; broadcast(); return; }
   tab.error = null;
   const view = attachBrowser(tab);
@@ -420,8 +428,13 @@ function createWindow() {
     windowRef = null; tabs = []; activeId = null; panel = null; osMetrics=[];
   });
   windowRef.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  windowRef.webContents.on('will-navigate', event => event.preventDefault());
+  windowRef.webContents.on('render-process-gone', (_event, details) => {
+    console.error('Browser chrome renderer exited:',details?.reason);
+    if (windowRef && !windowRef.isDestroyed())windowRef.webContents.reload();
+  });
   windowRef.webContents.on('did-finish-load', broadcast);
-  if (process.env.LAYER_ONE_DEV_URL) void windowRef.loadURL(process.env.LAYER_ONE_DEV_URL);
+  if (!app.isPackaged && process.env.LAYER_ONE_DEV_URL === 'http://127.0.0.1:5173') void windowRef.loadURL(process.env.LAYER_ONE_DEV_URL);
   else void windowRef.loadFile(path.join(__dirname, '../../dist/index.html'));
   const previous = store.getSession();
   if (Array.isArray(previous?.tabs) && previous.tabs.length) {
@@ -434,8 +447,11 @@ function createWindow() {
   if (!tabs.length) createTab();
 }
 app.whenReady().then(async () => {
+  if (process.env.NODE_ENV === 'development') console.log('Layer One development build');
   store = await createStore(app.getPath('userData'));
   sqlLab = await createSqlLab();
+  installSessionGuards(session.defaultSession);
+  installSessionGuards(session.fromPartition('persist:layer-one'));
   registerDownloads();
   ipcMain.handle('layer-one:get-state', event => {
     if (event.sender !== windowRef?.webContents) throw new Error('Unauthorized caller');
