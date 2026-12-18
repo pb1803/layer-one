@@ -1,0 +1,32 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createStore } = require('../src/main/store.cjs');
+
+test('SQLite store persists bookmarks, history, downloads and sessions', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'layer-one-test-'));
+  try {
+    const first = await createStore(directory);
+    first.addBookmark('https://example.com/', 'Example');
+    first.visit('https://example.com/', 'Example');
+    first.download('notes.txt', 'https://example.com/file', 'completed');
+    first.saveSession([{url:'https://example.com/'}], 0);
+    first.flush();
+    assert.ok(fs.existsSync(path.join(directory, 'layer-one.sqlite')));
+    const second = await createStore(directory);
+    assert.equal(second.bookmarks()[0].title, 'Example');
+    assert.equal(second.history()[0].url, 'https://example.com/');
+    assert.equal(second.downloads()[0].filename, 'notes.txt');
+    assert.deepEqual(second.getSession(), {tabs:['https://example.com/'],activeIndex:0});
+    second.deleteBookmark('https://example.com/');
+    second.clearHistory();
+    assert.equal(second.bookmarks().length, 0);
+    assert.equal(second.history().length, 0);
+    second.flush();
+  } finally {
+    fs.rmSync(directory, { recursive:true, force:true });
+  }
+});

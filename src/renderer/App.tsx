@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, RotateCw, X, Plus, Search, Globe2, House, LockKeyhole,
-  Code2, PanelRightOpen, Command, AlertCircle, LoaderCircle, Star, History,
+  Code2, Command, AlertCircle, LoaderCircle, Star, History,
   Download, Trash2, ExternalLink, Activity, Bookmark, PanelRightClose,
-  ArrowUpRight, Database, Clock, ListFilter
+  ArrowUpRight, Database, ListFilter
 } from 'lucide-react';
 
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null };

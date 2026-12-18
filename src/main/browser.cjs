@@ -49,7 +49,7 @@ function scheduleBroadcast() {
   refreshTimer = setTimeout(() => { refreshTimer = null; broadcast(); }, 180);
 }
 function saveSession() {
-  if (!store) return;
+  if (!store || !tabs.length) return;
   const activeIndex = tabs.findIndex(t => t.id === activeId);
   store.saveSession(tabs, activeIndex);
 }
