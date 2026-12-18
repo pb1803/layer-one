@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, RotateCw, X, Plus, Search, Globe2, House, LockKe
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null };
 type BrowserState = { tabs: BrowserTab[]; activeId: number | null };
 type CommandName = 'new-tab' | 'close-tab' | 'activate-tab' | 'navigate' | 'back' | 'forward' | 'reload' | 'stop' | 'home' | 'toggle-devtools';
-interface Bridge { dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>; getState: () => Promise<BrowserState>; onState: (callback: (state: BrowserState) => void) => () => void; }
+interface Bridge { dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>; getState: () => Promise<BrowserState>; onState: (callback: (state: BrowserState) => void) => () => void; onFocusAddress: (callback: () => void) => () => void; }
 declare global { interface Window { layerOne: Bridge } }
 
 const empty: BrowserState = { tabs: [], activeId: null };
@@ -23,8 +23,12 @@ export default function App() {
 
   useEffect(() => {
     const off = window.layerOne.onState(setState);
+    const offFocus = window.layerOne.onFocusAddress(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
     void window.layerOne.getState().then(setState);
-    return off;
+    return () => { off(); offFocus(); };
   }, []);
   useEffect(() => { if (!focused) setAddress(isHome ? '' : active?.url || ''); }, [active?.id, active?.url, focused, isHome]);
   useEffect(() => {
