@@ -9,3 +9,5 @@ coverage/
 
 release/
 *.blockmap
+
+ci-artifacts/

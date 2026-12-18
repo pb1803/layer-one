@@ -15,4 +15,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Native Chromium desktop smoke test (Xvfb)
+        env:
+          LAYER_ONE_SMOKE_SCREENSHOT_PATH: ci-artifacts/newtab.png
         run: xvfb-run -a npm run smoke:desktop
+      - name: Upload visual regression reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: layer-one-ui-preview
+          path: ci-artifacts/newtab.png
+          if-no-files-found: error
+          retention-days: 14

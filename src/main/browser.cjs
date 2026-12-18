@@ -613,6 +613,17 @@ app.whenReady().then(async () => {
   createWindow();
   if (process.env.LAYER_ONE_SMOKE_URL) {
     try {
+      if(windowRef.webContents.isLoadingMainFrame()){
+        await new Promise(resolve=>windowRef.webContents.once('did-finish-load',resolve));
+      }
+      await new Promise(resolve=>setTimeout(resolve,450));
+      const newtabReady=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.newtab-layout') && document.querySelector('.browser-rail'))");
+      if(!newtabReady)throw Error('New tab UI or engineering rail did not render');
+      if(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH){
+        fs.mkdirSync(path.dirname(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH),{recursive:true});
+        const screenshot=await windowRef.capturePage();
+        fs.writeFileSync(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH,screenshot.toPNG());
+      }
       const tab=currentTab();
       await navigate(tab,process.env.LAYER_ONE_SMOKE_URL);
       if (!tab || tab.error || tab.view?.webContents.getURL() !== process.env.LAYER_ONE_SMOKE_URL) {
@@ -623,6 +634,12 @@ app.whenReady().then(async () => {
       }
       const rendered=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.browser-chrome') && document.querySelector('.nav-end'))");
       if (!rendered) throw Error('React browser chrome did not render');
+      setPanel('settings');
+      await new Promise(resolve=>setTimeout(resolve,180));
+      const settingsVisible=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.settings-page') && document.querySelector('.ui-switch'))");
+      if(!settingsVisible)throw Error('Settings panel did not render');
+      setPanel('settings');
+
       setPanel('experiments');
       await launchExperiment('cache','fast3g');
       if (experiment.status!=='completed' || !experiment.result ||
