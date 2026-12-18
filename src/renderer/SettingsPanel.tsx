@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {AlertTriangle,RefreshCw,Shield,SlidersHorizontal,Trash2,Monitor,Search,ZoomIn,Info} from 'lucide-react';
+import {AlertTriangle,Shield,SlidersHorizontal,Trash2,Monitor,Search,ZoomIn,Info} from 'lucide-react';
 import {SurfaceSection,Toggle} from './ui/Primitives';
 export type Preferences={theme:'light'|'dark'|'system';searchEngine:'google'|'duckduckgo'|'bing';restoreTabs:boolean;showBookmarksBar:boolean;compactTabs:boolean;zoomFactor:number};
 export function SettingsPanel({preferences,onChange,onClear,version}:{

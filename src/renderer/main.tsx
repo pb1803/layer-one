@@ -4,6 +4,7 @@ import App from './App';
 import './styles.css';
 import './labs.css';
 import './workspace.css';
+import './polish.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>
