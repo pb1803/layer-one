@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowRight,Search,Globe2,BookOpen,Code2,FlaskConical,Cpu,Database,FileText,ArrowUpRight,Plus,Command,Gauge,HelpCircle} from 'lucide-react';
+import {ArrowRight,Search,Globe2,BookOpen,Code2,FlaskConical,Cpu,Database,FileText,ArrowUpRight,Plus,Gauge,HelpCircle} from 'lucide-react';
 import {Skeleton} from './ui/Primitives';
 type Item={title:string;url:string;accent:string;icon:string};
 const favorites:Item[]=[
