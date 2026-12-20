@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {PerformancePanel, type NavigationTiming} from './PerformancePanel';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {IconAction,Skeleton,Menu} from './ui/Primitives';
 import {CommandMenu} from './CommandMenu';
@@ -14,10 +15,11 @@ import {
   Code2, Command, AlertCircle, LoaderCircle, Star, History,
   Download, Trash2, Activity, Bookmark, PanelRightClose,
   ArrowUpRight, Database, ListFilter, FlaskConical, Cpu, FileText,
-  PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen
+  PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen,
+  Gauge, Maximize2, Minimize2
 } from 'lucide-react';
 
-type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number };
+type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number; timing:NavigationTiming|null };
 type BookmarkRecord = { url: string; title: string; added_at: number };
 type VisitRecord = { id: number; url: string; title: string; visited_at: number };
 type DownloadRecord = { id: number; filename: string; url: string; state: string; recorded_at: number };
@@ -27,9 +29,9 @@ type NetworkRecord = {
   size: number; durationMs: number | null; state: string; headers: Record<string,string>;
   error?: string; redirectCount: number;
 };
-type PanelName = 'network' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
+type PanelName = 'network' | 'performance' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
 type BrowserState = {
-  tabs: BrowserTab[]; activeId: number | null; panel: PanelName;
+  tabs: BrowserTab[]; activeId: number | null; panel: PanelName; panelWidth:number;
   bookmarks: BookmarkRecord[]; history: VisitRecord[]; downloads: DownloadRecord[];
   network: NetworkRecord[];
   experiment: ExperimentState; experimentHistory: Comparison[];
@@ -47,7 +49,7 @@ type CommandName =
   | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory'
   | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report'
   | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details'
-  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab';
+  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab' | 'toggle-panel-size';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
@@ -59,7 +61,7 @@ interface Bridge {
 declare global { interface Window { layerOne: Bridge } }
 
 const empty: BrowserState = {
-  tabs: [], activeId: null, panel: null, bookmarks: [], history: [], downloads: [], network: [],
+  tabs: [], activeId: null, panel: null, panelWidth:400, bookmarks: [], history: [], downloads: [], network: [],
   experiment: { status:'idle', mode:null, profile:null, message:null, error:null, result:null },
   experimentHistory: [], osMetrics: [], osLabResult: null,
   sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
@@ -222,16 +224,19 @@ function SavedPanel({ state, command }: { state: BrowserState; command: (name: C
 }
 function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName,payload?:Record<string,unknown>)=>void}) {
   if (!state.panel) return null;
-  const name = {network:'Network X-Ray',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
-  const icon = {network:<Activity size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
+  const name = {network:'Network X-Ray',performance:'Page Performance',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
+  const icon = {network:<Activity size={17}/>,performance:<Gauge size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
   return <aside className="engineer-panel" aria-label={name}>
     <div className="side-head">
       <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':state.panel==='experiments'?'Compare real page loads':state.panel==='os'?'Live process data and interactive simulations':'Stored locally on this device'}</small></div>
+      <button className="icon-button panel-size-toggle" title={state.panelWidth>400?'Compact panel':'Wider panel'} onClick={()=>command('toggle-panel-size')}>{state.panelWidth>400?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
       <button className="icon-button" title="Close panel" onClick={()=>command('open-panel',{name:null})}><PanelRightClose size={18}/></button>
     </div>
     <div className="side-scroll">
       {state.panel==='network'
-        ? <NetworkPanel items={state.network} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
+        ? <NetworkPanel items={state.network} activeUrl={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
+        : state.panel==='performance'
+        ? <PerformancePanel timing={state.tabs.find(t=>t.id===state.activeId)?.timing||null} url={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} reload={()=>command('reload')}/>
         : state.panel==='experiments'
         ? <ExperimentsPanel experiment={state.experiment} history={state.experimentHistory}
             hasWebpage={Boolean(state.tabs.find(tab=>tab.id===state.activeId && /^https?:\/\//.test(tab.url)))}
@@ -366,13 +371,14 @@ export default function App() {
   const appClass=['app-shell','browser-v2',state.panel?'has-side-panel':'',prefs.compactTabs?'compact-tabs':'',prefs.showBookmarksBar?'has-bookmarks-bar':''].filter(Boolean).join(' ');
   const rail=[
     {id:'network',name:'Network X-Ray',icon:<Activity size={19}/>},
+    {id:'performance',name:'Page Performance',icon:<Gauge size={19}/>},
     {id:'experiments',name:'Network experiments',icon:<FlaskConical size={19}/>},
     {id:'os',name:'OS Explorer',icon:<Cpu size={19}/>},
     {id:'sql',name:'SQL Laboratory',icon:<Database size={19}/>},
     {id:'workspace',name:'Engineering Workspace',icon:<FileText size={19}/>}
   ];
   return <TooltipProvider delayDuration={300}>
-   <div className={appClass}>
+   <div className={appClass} style={{'--tool-panel-width':`${state.panelWidth}px`} as CSSProperties}>
     <header className="browser-chrome">
      <div className="tab-row">
       <button className="brand-mark" onClick={()=>run('home')} aria-label="Layer One start page" title="New tab"><span className="brand-symbol">L<span>1</span></span></button>
