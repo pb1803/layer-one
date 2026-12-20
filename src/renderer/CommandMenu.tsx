@@ -14,6 +14,7 @@ export function CommandMenu({open,onOpenChange,onCommand,onNavigate,history,book
    {id:'reopen',label:'Reopen closed tab',description:'Restore the last closed webpage',icon:<RefreshCw size={16}/>,action:()=>onCommand('reopen-closed-tab'),shortcut:'Ctrl Shift T'},
    {id:'refresh',label:'Reload active tab',description:'Refresh the current page',icon:<RefreshCw size={16}/>,action:()=>onCommand('reload'),shortcut:'Ctrl R'},
    {id:'network',label:'Network X-Ray',description:'Inspect live Chromium requests',icon:<PanelRight size={16}/>,action:()=>onCommand('open-panel',{name:'network'})},
+   {id:'performance',label:'Page Performance',description:'Find what makes a website load slowly',icon:<Globe2 size={16}/>,action:()=>onCommand('open-panel',{name:'performance'})},
    {id:'experiments',label:'Network experiments',description:'Test caching and network performance',icon:<FlaskConical size={16}/>,action:()=>onCommand('open-panel',{name:'experiments'})},
    {id:'os',label:'OS Explorer',description:'CPU scheduling and paging simulations',icon:<Cpu size={16}/>,action:()=>onCommand('open-panel',{name:'os'})},
    {id:'sql',label:'SQL Laboratory',description:'Queries, query plans and indexing',icon:<Database size={16}/>,action:()=>onCommand('open-panel',{name:'sql'})},

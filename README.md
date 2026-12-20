@@ -209,3 +209,7 @@ Source-level feature completion does not mean production/browser parity. Before 
 The Windows build integrates Electron's hidden titlebar overlay with the top tab strip, keeping native window controls intact. The layout leaves room for Windows system controls and uses a drag region only on noninteractive background space. On other platforms the standard window frame is retained. Manual Windows DPI/high-contrast testing is still necessary.
 
 The Windows installer workflow uses GitHub Actions concurrency to cancel superseded main-branch packaging jobs so users download the latest verified commit rather than an intermediate build. The latest artifacts are in the [Windows Installer workflow](https://github.com/pb1803/layer-one/actions/workflows/windows-release.yml).
+
+### Performance and UI diagnostics (December 2026)
+
+For fast Chrome vs slower Layer One loading, open **Page Performance** using the speed chip or engineering rail. It measures navigation elapsed, first response byte, first contentful paint, DOM ready and the load event without requiring the DevTools network inspector. Connection-stage timing is displayed when available; reused sockets may not report DNS/TCP/TLS durations. Network X-Ray now separates CORS OPTIONS checks from application tooling, labels domains, and filters requests by type and status. The browser uses cached SQLite read models, reduced state payloads, and nonblocking navigation to avoid tying the UI to site load completion. **These improvements have not yet been measured on the user's Windows laptop.**

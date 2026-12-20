@@ -433,6 +433,11 @@ export default function App() {
        </div>}
       </div>
       <div className="nav-end">
+       {!isHome&&active?.timing?.elapsedMs!==null&&active?.timing?.elapsedMs!==undefined&&<button
+         className={'nav-speed-chip '+((active.timing.elapsedMs||0)>=3500?'slow':'')}
+         title="View page-load timing" onClick={()=>panelAction('performance')}>
+         <Gauge size={14}/>{active.loading?'Loading':((active.timing.elapsedMs||0)/1000).toFixed(1)+'s'}
+       </button>}
        <IconAction label="Find in page · Ctrl F" onClick={()=>setFindOpen(o=>!o)}><Search size={17}/></IconAction>
        <IconAction label="Bookmarks" className={state.panel==='bookmarks'?'selected':''} onClick={()=>panelAction('bookmarks')}><Bookmark size={17}/></IconAction>
        <IconAction label="Downloads · Ctrl J" className={state.panel==='downloads'?'selected':''} onClick={()=>panelAction('downloads')}><Download size={17}/></IconAction>

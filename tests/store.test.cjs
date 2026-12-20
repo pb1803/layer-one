@@ -46,3 +46,22 @@ test('Workspace reports persist and can be deleted',async()=>{
   second.flush();
  }finally{fs.rmSync(folder,{recursive:true,force:true});}
 });
+
+test('cached lists invalidate only on relevant writes',async()=>{
+ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'layer-one-cache-'));
+ try{
+  const store=await createStore(folder);
+  assert.equal(store.history().length,0);
+  store.visit('https://example.org/','Example');
+  assert.equal(store.history().length,1);
+  const cachedHistory=store.history();
+  store.saveSession([{url:'https://example.org/'}],0);
+  assert.equal(store.history(),cachedHistory);
+  assert.equal(store.bookmarks().length,0);
+  store.addBookmark('https://example.org/','Example');
+  assert.equal(store.bookmarks().length,1);
+  store.deleteBookmark('https://example.org/');
+  assert.equal(store.bookmarks().length,0);
+  store.flush();
+ }finally{fs.rmSync(folder,{recursive:true,force:true});}
+});

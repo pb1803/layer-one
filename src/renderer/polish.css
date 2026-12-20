@@ -324,3 +324,9 @@
 .perf-advice{padding:13px;background:var(--primary-soft);border-radius:11px;margin-top:13px}
 .perf-advice strong{font-size:11px;color:var(--primary)}
 .perf-advice p{font-size:10px;line-height:1.6;color:var(--muted);margin:5px 0 0}
+
+.nav-speed-chip{display:flex;align-items:center;gap:6px;padding:8px 9px;border-radius:9px;border:1px solid var(--border);background:var(--surface-muted);color:var(--primary);font-size:10px;font-weight:750;white-space:nowrap;cursor:pointer}
+.nav-speed-chip:hover{background:var(--primary-soft);border-color:#a9c3ec}
+.nav-speed-chip.slow{color:#b87538;border-color:#eed3b5;background:#fff7ef}
+:root[data-theme="dark"] .nav-speed-chip.slow{background:#42311e;color:#f2bd78;border-color:#6c4b2d}
+@media(max-width:1120px){.nav-speed-chip{display:none}}

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowRight,Search,Globe2,BookOpen,Code2,FlaskConical,Cpu,Database,FileText,ArrowUpRight,Plus,Command} from 'lucide-react';
+import {ArrowRight,Search,Globe2,BookOpen,Code2,FlaskConical,Cpu,Database,FileText,ArrowUpRight,Plus,Command,Gauge} from 'lucide-react';
 import {Skeleton} from './ui/Primitives';
 type Item={title:string;url:string;accent:string;icon:string};
 const favorites:Item[]=[
@@ -11,6 +11,7 @@ const favorites:Item[]=[
  {title:'Can I use',url:'https://caniuse.com',accent:'teal',icon:'CSS'}
 ];
 const tools=[{name:'Network X-Ray',desc:'Inspect every request',icon:<Globe2 size={19}/>,id:'network'},
+{name:'Page Performance',desc:'Understand site loading',icon:<Gauge size={19}/>,id:'performance'},
 {name:'Experiments',desc:'Test network conditions',icon:<FlaskConical size={19}/>,id:'experiments'},
 {name:'OS Explorer',desc:'Scheduling and paging',icon:<Cpu size={19}/>,id:'os'},
 {name:'SQL Laboratory',desc:'Explore query plans',icon:<Database size={19}/>,id:'sql'},

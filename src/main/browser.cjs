@@ -69,9 +69,12 @@ function snapshot() {
     bookmarks: store?.bookmarks() || [], history: store?.history() || [],
     downloads: store?.downloads() || [],
     network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
-    experiment, experimentHistory:store?.experiments() || [],
-    osMetrics:panel === 'os' ? osMetrics : [],osLabResult,
-    sqlState, reports:store?.reports()||[],preferences,findState,currentDownload,
+    experiment, experimentHistory:panel==='experiments'?store?.experiments()||[]:[],
+    osMetrics:panel === 'os' ? osMetrics : [],
+    osLabResult:panel==='os'||panel==='workspace'?osLabResult:null,
+    sqlState:panel==='sql'||panel==='workspace'?sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},
+    reports:panel==='workspace'?store?.reports()||[]:[],
+    preferences,findState,currentDownload,
     browserInfo:{version:app.getVersion(),engine:process.versions.chrome,electron:process.versions.electron},
     recentlyClosedCount:recentlyClosed.length
   };
@@ -198,7 +201,7 @@ function attachBrowser(tab) {
         const index=tabs.findIndex(t=>t.id===activeId);
         activateTab(tabs[(index+1)%tabs.length].id);
       }
-    }else if (key === 'Tab' && input.shift) {
+    }else if (key === 'tab' && input.shift) {
       event.preventDefault();
       if(tabs.length>1){
         const index=tabs.findIndex(t=>t.id===activeId);
@@ -679,6 +682,11 @@ app.whenReady().then(async () => {
       }
       const tab=currentTab();
       await navigate(tab,process.env.LAYER_ONE_SMOKE_URL);
+      // Ordinary navigation is nonblocking: wait for commit in this test only.
+      const navigateDeadline=Date.now()+10000;
+      while(tab.view?.webContents.getURL()!==process.env.LAYER_ONE_SMOKE_URL && Date.now()<navigateDeadline){
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
       if (!tab || tab.error || tab.view?.webContents.getURL() !== process.env.LAYER_ONE_SMOKE_URL) {
         throw Error('Failed to navigate smoke test page');
       }
@@ -687,6 +695,13 @@ app.whenReady().then(async () => {
       }
       const rendered=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.browser-chrome') && document.querySelector('.nav-end'))");
       if (!rendered) throw Error('React browser chrome did not render');
+      setPanel('performance');
+      await new Promise(resolve=>setTimeout(resolve,170));
+      const perfVisible=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.perf-panel') && document.querySelector('.perf-metrics'))");
+      if(!perfVisible)throw Error('Page Performance panel did not render');
+      const observed=tab.timing.snapshot();
+      if(observed.elapsedMs===null||observed.elapsedMs<0)throw Error('Navigation timing unavailable');
+      setPanel('performance');
       setPanel('settings');
       await new Promise(resolve=>setTimeout(resolve,180));
       const settingsVisible=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.settings-page') && document.querySelector('.ui-switch'))");
