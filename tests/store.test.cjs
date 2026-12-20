@@ -65,3 +65,20 @@ test('cached lists invalidate only on relevant writes',async()=>{
   store.flush();
  }finally{fs.rmSync(folder,{recursive:true,force:true});}
 });
+
+test('site tracker settings persist between browser launches',async()=>{
+ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'layer-one-site-rules-'));
+ try{
+   const initial=await createStore(folder);
+   assert.deepEqual(initial.getSiteRules(),{});
+   initial.saveSiteRules({'imdb.com':true,'example.org':true});
+   initial.flush();
+   const next=await createStore(folder);
+   assert.deepEqual(next.getSiteRules(),{'imdb.com':true,'example.org':true});
+   next.saveSiteRules({'example.org':true});
+   next.flush();
+   const final=await createStore(folder);
+   assert.deepEqual(final.getSiteRules(),{'example.org':true});
+   final.flush();
+ }finally{fs.rmSync(folder,{recursive:true,force:true});}
+});
