@@ -5,6 +5,7 @@ const { parseAddress } = require('./address.cjs');
 const {DEFAULT_PREFS,normalizePreferences,searchUrl,validateTabTitle}=require('./browser-preferences.cjs');
 const { createStore } = require('./store.cjs');
 const { createCapture } = require('./network.cjs');
+const {createNavigationTimer,PAGE_PERFORMANCE_SCRIPT}=require('./navigation-timing.cjs');
 const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiments.cjs');
 const { schedule, replacePages } = require('./os-lab.cjs');
 const { sanitizeMetrics } = require('./os-metrics.cjs');
@@ -18,7 +19,7 @@ const BASE_CHROME_HEIGHT = 112;
 function chromeHeight(){return preferences.showBookmarksBar?144:BASE_CHROME_HEIGHT;}
 const SIDE_RAIL_WIDTH = 66;
 const MAX_TABS = 30;
-const SIDEBAR_WIDTH = 400;
+let panelWidth = 400;
 const START_PAGE = 'layerone://newtab';
 let windowRef = null;
 let tabs = [];
@@ -46,7 +47,7 @@ const allowedCommands = new Set([
   'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
   'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
   'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details',
-  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab'
+  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab', 'toggle-panel-size'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -58,12 +59,13 @@ function tabSnapshot(tab) {
     zoom: wc && !wc.isDestroyed() ? wc.getZoomFactor() : preferences.zoomFactor,
     canGoBack: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoBack()),
     canGoForward: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoForward()),
-    error: tab.error || null
+    error: tab.error || null,
+    timing: tab.timing?.snapshot() || null
   };
 }
 function snapshot() {
   return {
-    tabs: tabs.map(tabSnapshot), activeId, panel,
+    tabs: tabs.map(tabSnapshot), activeId, panel, panelWidth,
     bookmarks: store?.bookmarks() || [], history: store?.history() || [],
     downloads: store?.downloads() || [],
     network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
@@ -91,7 +93,7 @@ function saveSession() {
 function sizeView(view) {
   if (!windowRef || windowRef.isDestroyed()) return;
   const [width, height] = windowRef.getContentSize();
-  const reserve = panel ? Math.min(SIDEBAR_WIDTH, Math.floor(width * 0.48)) : 0;
+  const reserve = panel ? Math.min(panelWidth, Math.floor(width * 0.48)) : 0;
   view.setBounds({
     x: SIDE_RAIL_WIDTH, y: chromeHeight(), width: Math.max(0, width - reserve - SIDE_RAIL_WIDTH),
     height: Math.max(0, height - chromeHeight())
@@ -243,8 +245,26 @@ function attachBrowser(tab) {
     broadcast();
   });
   wc.on('page-title-updated', (_e, title) => { tab.title = title || 'Untitled'; broadcast(); });
+  wc.on('did-start-navigation', (_event, details) => {
+    if (details?.isMainFrame && !details.isInPlace) {
+      tab.timing.begin(details.url);
+      tab.capture.clear();
+      scheduleBroadcast();
+    }
+  });
+  wc.on('did-finish-load', () => {
+    tab.timing.loaded();
+    const finishedUrl=wc.getURL();
+    void wc.executeJavaScript(PAGE_PERFORMANCE_SCRIPT).then(sample=>{
+      if (tabs.includes(tab) && !wc.isDestroyed() && wc.getURL()===finishedUrl) {
+        tab.timing.enrich(sample);
+        scheduleBroadcast();
+      }
+    }).catch(()=>{});
+    scheduleBroadcast();
+  });
   wc.on('did-start-loading', () => { tab.loading = true; tab.error = null; updateTab(tab); });
-  wc.on('did-stop-loading', () => { tab.loading = false; updateTab(tab); });
+  wc.on('did-stop-loading', () => { tab.loading = false; tab.timing.loaded(); updateTab(tab); });
   wc.on('did-navigate', (_event, url) => {
     updateTab(tab);
     if (/^https?:\/\//.test(url)) store?.visit(url, tab.title);
@@ -255,7 +275,7 @@ function attachBrowser(tab) {
     if (isMainFrame) { updateTab(tab); saveSession(); }
   });
   wc.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
-    if (code !== -3 && isMainFrame) { tab.error = description; tab.loading = false; broadcast(); }
+    if (code !== -3 && isMainFrame) { tab.error = description; tab.loading = false; tab.timing.fail(); broadcast(); }
   });
   void configureInspection();
   return view;
@@ -275,6 +295,7 @@ async function navigate(tab, input) {
   const target = result.kind==='search' ? searchUrl(input,preferences.searchEngine) : result.url;
   if(!target)return;
   tab.url = target;
+  tab.timing.begin(target);
   tab.title = result.kind === 'search' ? 'Search' : new URL(target).hostname;
   layout();
   saveSession();
@@ -297,7 +318,8 @@ function createTab(url = null) {
   }
   const tab = {
     id: nextId++, title: 'New tab', url: START_PAGE,
-    loading: false, error: null, view: null, attached: false, capture: createCapture(), experimentRunning:false
+    loading: false, error: null, view: null, attached: false, capture: createCapture(),
+    timing:createNavigationTimer(), experimentRunning:false
   };
   tabs.push(tab);
   activeId = tab.id;
@@ -424,6 +446,7 @@ async function dispatch(command, payload = {}) {
     case 'duplicate-tab': if(tab && /^https?:\/\//.test(tab.url))createTab(tab.url);break;
     case 'reopen-closed-tab':reopenClosedTab();break;
     case 'reorder-tab':reorderTab(safeId(payload.fromId),safeId(payload.toId));break;
+    case 'toggle-panel-size': panelWidth=panelWidth===400?520:400;layout();break;
     case 'toggle-mute': if(tab?.view){
       const wc=tab.view.webContents;wc.setAudioMuted(!wc.isAudioMuted());break;
     }break;
@@ -514,7 +537,7 @@ async function dispatch(command, payload = {}) {
     case 'clear-history': store.clearHistory(); break;
     case 'open-panel':
       if (payload.name === null) { panel=null; setPanel(null); }
-      else if (['network', 'experiments', 'os', 'sql', 'workspace', 'bookmarks', 'history', 'downloads'].includes(payload.name)) setPanel(payload.name);
+      else if (['network', 'performance', 'experiments', 'os', 'sql', 'workspace', 'bookmarks', 'history', 'downloads','settings'].includes(payload.name)) setPanel(payload.name);
       break;
     case 'clear-network': tab?.capture.clear(); break;
     case 'start-experiment':
