@@ -119,8 +119,15 @@ function NetworkPanel({ items, clear, loading }: { items: NetworkRecord[]; clear
             <button key={item.id} className={'network-row '+(selected===item.id?'active':'')}
               onClick={() => setSelected(selected===item.id?null:item.id)}>
               <div className="network-name">
-                <strong title={item.url}>{(() => { try { return new URL(item.url).pathname.split('/').pop() || host(item.url); } catch { return item.url; } })()}</strong>
-                <small>{item.method} · {item.type}</small>
+                <strong title={item.url}>{(() => {
+                  try {
+                    const url = new URL(item.url);
+                    const pathname = decodeURIComponent(url.pathname);
+                    const last = pathname.split('/').filter(Boolean).pop();
+                    return last && last.length > 2 ? last.slice(0,65) : url.hostname;
+                  } catch { return item.url; }
+                })()}</strong>
+                <small>{item.method === 'OPTIONS' ? 'CORS preflight' : item.method + ' · ' + item.type} · {host(item.url)}</small>
                 <span className="waterfall" aria-label="request duration">
                   <span style={{ width: Math.max(3,((item.durationMs||0)/maxDuration)*100)+'%' }} />
                 </span>

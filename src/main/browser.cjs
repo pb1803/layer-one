@@ -279,8 +279,15 @@ async function navigate(tab, input) {
   layout();
   saveSession();
   broadcast();
-  try { await view.webContents.loadURL(target); }
-  catch (error) { tab.error = String(error.message || error); broadcast(); }
+  // Start navigation without waiting for every remote resource to finish.
+  // Page lifecycle events update the chrome independently.
+  tab.capture.clear();
+  void view.webContents.loadURL(target).catch(error => {
+    if (!tabs.includes(tab) || view.webContents.isDestroyed()) return;
+    tab.error = String(error.message || error);
+    tab.loading = false;
+    broadcast();
+  });
 }
 function createTab(url = null) {
   if(tabs.length>=MAX_TABS){
