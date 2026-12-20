@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {PerformancePanel, type NavigationTiming} from './PerformancePanel';
+import {GuideCard, type GuideTopic} from './GuideCard';
+import {NetworkRequestDrawer} from './NetworkRequestDrawer';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {IconAction,Skeleton,Menu} from './ui/Primitives';
 import {CommandMenu} from './CommandMenu';
@@ -78,19 +80,6 @@ function host(url: string) { try { return new URL(url).hostname; } catch { retur
 function statusClass(n: number | null) {
   return n === null ? 'status-muted' : n >= 400 ? 'status-bad' : n < 300 ? 'status-good' : 'status-warn';
 }
-function networkExplanation(item: NetworkRecord) {
-  if (item.state === 'failed') return 'The request failed. Inspect the error and check connectivity, DNS or server availability.';
-  if (item.status === 304) return 'The server confirmed that a locally cached resource is still valid. The body can be reused.';
-  if (item.status && item.status >= 500) return 'The origin or intermediary server reported an error. This is a server-side status.';
-  if (item.status && item.status >= 400) return 'The server returned a client-error response. The requested resource may be unavailable or access may be restricted.';
-  if (item.fromDiskCache) return 'Chromium served this response from disk cache. This can avoid downloading the same resource again.';
-  if (item.fromServiceWorker) return 'A service worker participated in fulfilling this request.';
-  if (item.type === 'Document') return 'This is an HTML document request. Chromium uses the response as input to its HTML parser and rendering pipeline.';
-  if (item.type === 'Stylesheet') return 'This CSS stylesheet contributes rules to the page style calculation and layout process.';
-  if (item.type === 'Script') return 'This JavaScript resource can be parsed and executed by the browser JavaScript engine.';
-  if (item.type === 'XHR' || item.type === 'Fetch') return 'This request was initiated by application code to exchange data with a server.';
-  return 'A Chromium-observed request. Its timing and size come from the DevTools Protocol, not a simulation.';
-}
 function NetworkPanel({items,clear,loading,activeUrl}:{items:NetworkRecord[];clear:()=>void;loading:boolean;activeUrl:string}) {
  const [filter,setFilter]=useState('');
  const [category,setCategory]=useState('All');
@@ -127,7 +116,7 @@ function NetworkPanel({items,clear,loading,activeUrl}:{items:NetworkRecord[];cle
   else if(sort==='status')matching.sort((a,b)=>(b.status||0)-(a.status||0));
   return matching;
  },[items,filter,sort,category,siteOnly,activeUrl]);
- const active=filtered.find(item=>item.id===selected);
+ const active=items.find(item=>item.id===selected);
  const completed=items.filter(item=>item.state==='finished');
  const bytes=completed.reduce((sum,item)=>sum+item.size,0);
  const failures=items.filter(item=>item.state==='failed'||(item.status!==null&&item.status>=400)).length;
@@ -157,14 +146,14 @@ function NetworkPanel({items,clear,loading,activeUrl}:{items:NetworkRecord[];cle
     <select aria-label="Sort requests" value={sort} onChange={event=>setSort(event.target.value)}><option value="newest">Newest first</option><option value="slowest">Slowest first</option><option value="largest">Largest first</option><option value="status">Status code</option></select>
   </div>
   {preflights>0&&<div className="network-cors-note"><strong>{preflights} CORS preflight {preflights===1?'request':'requests'}</strong><p>These are automatic HTTP OPTIONS checks made by Chromium before certain cross-origin requests. They are not your separate Preflight CLI project.</p></div>}
-  <div className="network-summary-row"><span>{filtered.length} shown / {items.length} captured</span><span>Requests are collected only while this inspector is open.</span></div>
+  <div className="network-summary-row"><span>{filtered.length} shown / {items.length} captured</span><span><strong>Click a row</strong> for full details</span></div>
   {items.length===0&&loading?
    <div className="query-skeleton"><Skeleton height={13} width="38%"/>{Array.from({length:5},(_,i)=><div key={i}><Skeleton height={15} width="48%"/><Skeleton height={12} width="18%"/><Skeleton height={12} width="20%"/></div>)}</div>:
    filtered.length===0?
     <div className="panel-empty"><Activity size={24}/><strong>{items.length?'No matching requests':'No captured requests'}</strong><span>{items.length?'Try another filter or turn off Site domains only.':'Reload the current webpage to inspect its requests.'}</span></div>:
     <div className="network-list network-v2-list">
       <div className="network-header"><span>Resource & domain</span><span>Status</span><span>Time</span></div>
-      {filtered.map(item=><button key={item.id} className={'network-row '+(selected===item.id?'active':'')} onClick={()=>setSelected(selected===item.id?null:item.id)}>
+      {filtered.map(item=><button aria-label={'Inspect request from '+host(item.url)+' with status '+(item.status??'pending')} key={item.id} className={'network-row '+(selected===item.id?'active':'')} onClick={()=>setSelected(item.id)}>
        <div className="network-name">
         <strong title={item.url}>{getName(item.url)}</strong>
         <small>{item.method==='OPTIONS'?'CORS preflight':item.method+' · '+item.type} · {host(item.url)}</small>
@@ -174,26 +163,7 @@ function NetworkPanel({items,clear,loading,activeUrl}:{items:NetworkRecord[];cle
        <span className="timing">{item.durationMs===null?'…':item.durationMs+' ms'}</span>
       </button>)}
     </div>}
-  {active&&<div className="request-detail">
-    <div className="request-detail-heading"><strong>Request breakdown</strong><button className="icon-button" aria-label="Close request details" onClick={()=>setSelected(null)}><X size={14}/></button></div>
-    <p className="break-url" title={active.url}>{active.url}</p>
-    <dl>
-      <dt>Origin</dt><dd>{host(active.url)}</dd>
-      <dt>Type</dt><dd>{active.method==='OPTIONS'?'CORS preflight':active.type}</dd>
-      <dt>Method</dt><dd>{active.method}</dd>
-      <dt>Status</dt><dd>{active.status??active.state}</dd>
-      <dt>Protocol</dt><dd>{active.protocol||'Not reported'}</dd>
-      <dt>Duration</dt><dd>{active.durationMs===null?'Pending':active.durationMs+' ms'}</dd>
-      <dt>Transfer</dt><dd>{formatBytes(active.size)}</dd>
-      <dt>MIME type</dt><dd>{active.mimeType||'Unknown'}</dd>
-      <dt>Response cache</dt><dd>{active.fromDiskCache?'Disk cache':active.fromServiceWorker?'Service worker':'Not reported'}</dd>
-      <dt>Redirects</dt><dd>{active.redirectCount}</dd>
-    </dl>
-    <div className="explain-box"><strong>What is this request?</strong><p>{active.method==='OPTIONS'?'Chromium checks which cross-origin requests the destination permits. This is normal HTTP traffic from the webpage, not another application.':networkExplanation(active)}</p></div>
-    {Object.entries(active.headers).length>0&&<><strong className="small-heading">Selected safe response headers</strong>
-      {Object.entries(active.headers).map(([key,value])=><p className="header-pair" key={key}><b>{key}</b><span>{value}</span></p>)}
-    </>}
-  </div>}
+  {active&&<NetworkRequestDrawer item={active} onClose={()=>setSelected(null)}/>}
   <p className="privacy-note">The inspector only receives events from the active Chromium tab, not your terminal or unrelated apps. Sensitive URL query strings, authorization and cookie values are excluded from this diagnostic view.</p>
  </div>;
 }
@@ -233,6 +203,7 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
       <button className="icon-button" title="Close panel" onClick={()=>command('open-panel',{name:null})}><PanelRightClose size={18}/></button>
     </div>
     <div className="side-scroll">
+      <GuideCard key={state.panel} topic={state.panel as GuideTopic}/>
       {state.panel==='network'
         ? <NetworkPanel items={state.network} activeUrl={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
         : state.panel==='performance'
