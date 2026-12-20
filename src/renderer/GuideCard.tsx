@@ -44,7 +44,7 @@ export const MODULE_GUIDES:Record<GuideTopic,ModuleGuide>={
   glossary:[
    {word:'Forced reload',meaning:'Requests resources without relying on normal HTTP cache reuse.'},
    {word:'Normal reload',meaning:'Allows normal caching. If resources are cacheable, fewer bytes may transfer.'},
-   {word:'Fast/Slow 3G',meaning:'Chromium DevTools simulated latency and bandwidth; not your phone's actual network.'},
+   {word:'Fast/Slow 3G',meaning:'Chromium DevTools simulated latency and bandwidth; not a real cellular connection.'},
    {word:'Delta',meaning:'Difference between the second and first pass; negative time means the second pass was faster.'}
   ],warning:'This intentionally reloads the active page. Save your form data before running.'
  },
