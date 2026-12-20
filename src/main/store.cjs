@@ -101,6 +101,15 @@ async function createStore(directory) {
       invalidate('reports');
     },
     deleteReport(id){execute('DELETE FROM reports WHERE id=?',[id]);invalidate('reports');},
+    getSiteRules(){
+      try{
+        const row=query("SELECT value FROM settings WHERE key='siteProtections'")[0];
+        return row?JSON.parse(row.value):{};
+      }catch{return {};}
+    },
+    saveSiteRules(value){
+      execute("INSERT OR REPLACE INTO settings(key,value) VALUES('siteProtections',?)",[JSON.stringify(value)]);
+    },
     getPreferences(){
       try{
         const row=query("SELECT value FROM settings WHERE key='preferences'")[0];

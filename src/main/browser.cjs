@@ -10,6 +10,8 @@ const { runExperiment, summarize, onceLoaded, PROFILES } = require('./experiment
 const { schedule, replacePages } = require('./os-lab.cjs');
 const { sanitizeMetrics } = require('./os-metrics.cjs');
 const {safeWebUrl,installSessionGuards,guardRemoteView}=require('./security.cjs');
+const {webContents}=require('electron');
+const {KNOWN_TRACKER_HOSTS,hostOf,shouldBlockTracker,normalizeRules}=require('./site-protection.cjs');
 const {createSqlRunner}=require('./sql-runner.cjs');
 const {validateReport,reportMarkdown}=require('./reports.cjs');
 const fs=require('node:fs');
@@ -29,6 +31,8 @@ let store = null;
 let preferences={...DEFAULT_PREFS};
 let findState={visible:false,query:'',matches:0,active:0};
 let currentDownload=null;
+let siteRules={};
+const blockedTrackerCounts=new Map();
 const recentlyClosed=[];
 let panel = null; // 'network', 'bookmarks', 'history', 'downloads'
 let refreshTimer = null;
@@ -47,7 +51,8 @@ const allowedCommands = new Set([
   'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
   'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
   'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details',
-  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab', 'toggle-panel-size'
+  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab', 'toggle-panel-size',
+  'set-site-protection'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -63,9 +68,37 @@ function tabSnapshot(tab) {
     timing: tab.timing?.snapshot() || null
   };
 }
+function protectionSnapshot(tab){
+  const domain=hostOf(tab?.url);
+  return {
+    domain:domain||'',
+    https:Boolean(tab?.url?.startsWith('https:')),
+    supported:Boolean(domain),
+    enabled:Boolean(domain&&siteRules[domain]),
+    blocked:tab?blockedTrackerCounts.get(tab.id)||0:0,
+    knownRules:KNOWN_TRACKER_HOSTS.length
+  };
+}
+function installTrackerRules(){
+ const ses=session.fromPartition('persist:layer-one');
+ ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(details,callback)=>{
+   if (!Object.keys(siteRules).length){callback({});return;}
+   const contents=webContents.fromId(details.webContentsId);
+   const tab=tabs.find(item=>item.view?.webContents===contents);
+   if(!tab){callback({});return;}
+   const pageUrl=tab.url;
+   const pageHost=hostOf(pageUrl);
+   if(shouldBlockTracker({url:details.url,pageUrl,resourceType:details.resourceType,enabled:Boolean(pageHost&&siteRules[pageHost])})){
+     blockedTrackerCounts.set(tab.id,(blockedTrackerCounts.get(tab.id)||0)+1);
+     scheduleBroadcast();
+     callback({cancel:true});
+   }else callback({});
+ });
+}
 function snapshot() {
   return {
     tabs: tabs.map(tabSnapshot), activeId, panel, panelWidth,
+    protection:protectionSnapshot(currentTab()),
     bookmarks: store?.bookmarks() || [], history: store?.history() || [],
     downloads: store?.downloads() || [],
     network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
@@ -251,6 +284,7 @@ function attachBrowser(tab) {
   wc.on('did-start-navigation', (_event, details) => {
     if (details?.isMainFrame && !details.isInPlace) {
       tab.timing.begin(details.url);
+      blockedTrackerCounts.delete(tab.id);
       tab.capture.clear();
       scheduleBroadcast();
     }
@@ -358,6 +392,7 @@ function closeTab(id) {
   const index = tabs.findIndex(tab => tab.id === id);
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
+  blockedTrackerCounts.delete(tab.id);
   if(/^https?:\/\//.test(tab.url)){
     recentlyClosed.push(tab.url);
     while(recentlyClosed.length>25)recentlyClosed.shift();
@@ -492,6 +527,17 @@ async function dispatch(command, payload = {}) {
       break;
     }
     case 'get-page-details':break;
+    case 'set-site-protection':{
+      const host=hostOf(tab?.url);
+      if(!host)throw Error('Open a website before changing its protection');
+      if(typeof payload.enabled!=='boolean')throw Error('Protection must be enabled or disabled');
+      if(payload.enabled)siteRules[host]=true;
+      else delete siteRules[host];
+      siteRules=normalizeRules(siteRules);
+      store.saveSiteRules(siteRules);
+      blockedTrackerCounts.delete(tab.id);
+      break;
+    }
     case 'export-bookmarks':{
       const output=await dialog.showSaveDialog(windowRef,{title:'Export bookmarks',defaultPath:'layer-one-bookmarks.json',filters:[{name:'JSON',extensions:['json']}]});
       if(!output.canceled&&output.filePath){
@@ -540,7 +586,7 @@ async function dispatch(command, payload = {}) {
     case 'clear-history': store.clearHistory(); break;
     case 'open-panel':
       if (payload.name === null) { panel=null; setPanel(null); }
-      else if (['network', 'performance', 'experiments', 'os', 'sql', 'workspace', 'bookmarks', 'history', 'downloads','settings'].includes(payload.name)) setPanel(payload.name);
+      else if (['network', 'performance', 'experiments', 'os', 'sql', 'workspace', 'privacy', 'bookmarks', 'history', 'downloads','settings'].includes(payload.name)) setPanel(payload.name);
       break;
     case 'clear-network': tab?.capture.clear(); break;
     case 'start-experiment':
@@ -646,10 +692,12 @@ app.whenReady().then(async () => {
   if (process.env.NODE_ENV === 'development') console.log('Layer One development build');
   store = await createStore(app.getPath('userData'));
   preferences=normalizePreferences(store.getPreferences());
+  siteRules=normalizeRules(store.getSiteRules());
   sqlLab = createSqlRunner({timeoutMs:15000});
   await sqlLab.ready;
   installSessionGuards(session.defaultSession);
   installSessionGuards(session.fromPartition('persist:layer-one'));
+  installTrackerRules();
   registerDownloads();
   ipcMain.handle('layer-one:get-state', event => {
     if (event.sender !== windowRef?.webContents) throw new Error('Unauthorized caller');

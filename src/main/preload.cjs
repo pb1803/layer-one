@@ -8,7 +8,7 @@ const commands = new Set([
   'start-experiment', 'run-scheduler', 'run-memory', 'clear-experiments',
   'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
   'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details',
-  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab', 'toggle-panel-size'
+  'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab', 'toggle-panel-size', 'set-site-protection'
 ]);
 function subscribe(channel, callback) {
   if (typeof callback !== 'function') return () => {};
