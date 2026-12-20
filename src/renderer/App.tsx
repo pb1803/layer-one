@@ -89,77 +89,111 @@ function networkExplanation(item: NetworkRecord) {
   if (item.type === 'XHR' || item.type === 'Fetch') return 'This request was initiated by application code to exchange data with a server.';
   return 'A Chromium-observed request. Its timing and size come from the DevTools Protocol, not a simulation.';
 }
-function NetworkPanel({ items, clear, loading }: { items: NetworkRecord[]; clear: () => void; loading:boolean }) {
-  const [filter, setFilter] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
-  const filtered = useMemo(() => items.filter(i =>
-    (i.url + ' ' + i.type + ' ' + i.status).toLowerCase().includes(filter.toLowerCase())), [items, filter]);
-  const active = filtered.find(i => i.id === selected);
-  const completed = filtered.filter(i => i.state === 'finished');
-  const bytes = completed.reduce((total, i) => total + i.size, 0);
-  const failures = items.filter(i => i.state === 'failed' || (i.status !== null && i.status >= 400)).length;
-  const maxDuration = Math.max(1, ...items.map(i => i.durationMs || 0));
-  return (
-    <div className="side-section">
-      <div className="panel-metrics">
-        <div><strong>{items.length}</strong><span>Requests</span></div>
-        <div><strong>{formatBytes(bytes)}</strong><span>Transferred</span></div>
-        <div><strong>{failures}</strong><span>Errors</span></div>
-      </div>
-      <div className="capture-hint"><span className="live-dot"/> Live CDP capture · active tab only</div>
-      <div className="panel-toolbar">
-        <div className="filter-wrap"><ListFilter size={14}/><input placeholder="Filter requests" value={filter} onChange={e => setFilter(e.target.value)}/></div>
-        <button className="icon-button" title="Clear requests" aria-label="Clear requests" onClick={clear}><Trash2 size={15}/></button>
-      </div>
-      {items.length === 0 && loading ? <div className="query-skeleton"><Skeleton height={15} width="42%"/>{Array.from({length:6},(_,i)=><div key={i}><Skeleton height={16} width="55%"/><Skeleton height={12} width="16%"/><Skeleton height={12} width="19%"/></div>)}</div> : items.length === 0 ? <div className="panel-empty"><Activity size={25}/>
-        <strong>No captured requests yet</strong><span>Reload the active webpage while Network X-Ray is open.</span></div> :
-        <div className="network-list">
-          <div className="network-header"><span>Request</span><span>Status</span><span>Time</span></div>
-          {filtered.map(item => (
-            <button key={item.id} className={'network-row '+(selected===item.id?'active':'')}
-              onClick={() => setSelected(selected===item.id?null:item.id)}>
-              <div className="network-name">
-                <strong title={item.url}>{(() => {
-                  try {
-                    const url = new URL(item.url);
-                    const pathname = decodeURIComponent(url.pathname);
-                    const last = pathname.split('/').filter(Boolean).pop();
-                    return last && last.length > 2 ? last.slice(0,65) : url.hostname;
-                  } catch { return item.url; }
-                })()}</strong>
-                <small>{item.method === 'OPTIONS' ? 'CORS preflight' : item.method + ' · ' + item.type} · {host(item.url)}</small>
-                <span className="waterfall" aria-label="request duration">
-                  <span style={{ width: Math.max(3,((item.durationMs||0)/maxDuration)*100)+'%' }} />
-                </span>
-              </div>
-              <span className={'http-status '+statusClass(item.status)}>{item.status ?? '—'}</span>
-              <span className="timing">{item.durationMs === null ? '…' : item.durationMs+' ms'}</span>
-            </button>
-          ))}
-          {filtered.length === 0 && <p className="subtle-info">No matches.</p>}
-        </div>}
-      {active && <div className="request-detail">
-        <div className="request-detail-heading"><strong>Request details</strong>
-          <button aria-label="Close details" className="icon-button" onClick={() => setSelected(null)}><X size={14}/></button></div>
-        <p className="break-url">{active.url}</p>
-        <dl>
-          <dt>Method</dt><dd>{active.method}</dd>
-          <dt>Status</dt><dd>{active.status ?? active.state}</dd>
-          <dt>Protocol</dt><dd>{active.protocol || 'Not reported'}</dd>
-          <dt>Duration</dt><dd>{active.durationMs === null ? 'Pending' : active.durationMs+' ms'}</dd>
-          <dt>Transfer</dt><dd>{formatBytes(active.size)}</dd>
-          <dt>MIME</dt><dd>{active.mimeType || 'Unknown'}</dd>
-          <dt>Cache</dt><dd>{active.fromDiskCache ? 'Disk cache' : active.fromServiceWorker ? 'Service worker' : 'Not reported'}</dd>
-        </dl>
-        <div className="explain-box"><strong>What's happening?</strong><p>{networkExplanation(active)}</p></div>
-        {Object.entries(active.headers).length > 0 && <>
-          <strong className="small-heading">Selected response headers</strong>
-          {Object.entries(active.headers).map(([key,value]) => <p key={key} className="header-pair"><b>{key}</b><span>{value}</span></p>)}
-        </>}
-      </div>}
-      <p className="privacy-note">Query strings, authorization and cookies are excluded from this diagnostic view. Requests captured while the panel is closed are not recorded.</p>
-    </div>
-  );
+function NetworkPanel({items,clear,loading,activeUrl}:{items:NetworkRecord[];clear:()=>void;loading:boolean;activeUrl:string}) {
+ const [filter,setFilter]=useState('');
+ const [category,setCategory]=useState('All');
+ const [sort,setSort]=useState('newest');
+ const [siteOnly,setSiteOnly]=useState(false);
+ const [selected,setSelected]=useState<string|null>(null);
+ const siteHost=host(activeUrl).replace(/^www\./,'');
+ const siteRelated=(url:string)=>{
+  try{const h=new URL(url).hostname;return h===siteHost||h.endsWith('.'+siteHost);}catch{return false;}
+ };
+ const groups=[
+  {key:'All',name:'All'},
+  {key:'API',name:'Fetch/XHR'},
+  {key:'Document',name:'Docs'},
+  {key:'Script',name:'JS'},
+  {key:'Stylesheet',name:'CSS'},
+  {key:'Image',name:'Images'},
+  {key:'Preflight',name:'CORS'},
+  {key:'Errors',name:'Errors'}
+ ];
+ const filtered=useMemo(()=>{
+  const matching=items.filter(item=>{
+   const term=filter.toLowerCase().trim();
+   if(term&&!(item.url+' '+item.method+' '+item.status+' '+item.type).toLowerCase().includes(term))return false;
+   if(siteOnly&&!siteRelated(item.url))return false;
+   if(category==='API')return item.type==='Fetch'||item.type==='XHR';
+   if(category==='Preflight')return item.type==='Preflight'||item.method==='OPTIONS';
+   if(category==='Errors')return item.state==='failed'||(item.status!==null&&item.status>=400);
+   if(category==='All')return true;
+   return item.type===category;
+  });
+  if(sort==='slowest')matching.sort((a,b)=>(b.durationMs||0)-(a.durationMs||0));
+  else if(sort==='largest')matching.sort((a,b)=>b.size-a.size);
+  else if(sort==='status')matching.sort((a,b)=>(b.status||0)-(a.status||0));
+  return matching;
+ },[items,filter,sort,category,siteOnly,activeUrl]);
+ const active=filtered.find(item=>item.id===selected);
+ const completed=items.filter(item=>item.state==='finished');
+ const bytes=completed.reduce((sum,item)=>sum+item.size,0);
+ const failures=items.filter(item=>item.state==='failed'||(item.status!==null&&item.status>=400)).length;
+ const preflights=items.filter(item=>item.type==='Preflight'||item.method==='OPTIONS').length;
+ const slowest=Math.max(1,...filtered.map(item=>item.durationMs||0));
+ const getName=(url:string)=>{
+  try{
+   const parsed=new URL(url);
+   const last=decodeURIComponent(parsed.pathname).split('/').filter(Boolean).at(-1);
+   return last&&last.length>2?last.slice(0,64):parsed.hostname;
+  }catch{return url;}
+ };
+ return <div className="side-section network-v2">
+  <div className="panel-metrics network-stats">
+   <div><strong>{items.length}</strong><span>Requests</span></div>
+   <div><strong>{formatBytes(bytes)}</strong><span>Transferred</span></div>
+   <div><strong>{failures}</strong><span>Errors</span></div>
+  </div>
+  <div className="network-ownership"><span className={'live-dot '+(loading?'active':'')}/> <strong>Active tab only</strong><span title={activeUrl}>{siteHost||'No site selected'}</span></div>
+  <div className="network-filter-pills">{groups.map(group=><button key={group.key} className={category===group.key?'selected':''} onClick={()=>setCategory(group.key)}>{group.name}</button>)}</div>
+  <div className="network-controls">
+    <div className="filter-wrap"><Search size={14}/><input aria-label="Filter network requests" placeholder="Search request, method or host" value={filter} onChange={event=>setFilter(event.target.value)}/>{filter&&<button aria-label="Clear request filter" onClick={()=>setFilter('')}><X size={13}/></button>}</div>
+    <button className="icon-button" aria-label="Clear captured requests" title="Clear captured requests" onClick={()=>{clear();setSelected(null);}}><Trash2 size={15}/></button>
+  </div>
+  <div className="network-options">
+    <label title="Hide third-party resource hosts"><input type="checkbox" checked={siteOnly} onChange={event=>setSiteOnly(event.target.checked)}/> Site domains only</label>
+    <select aria-label="Sort requests" value={sort} onChange={event=>setSort(event.target.value)}><option value="newest">Newest first</option><option value="slowest">Slowest first</option><option value="largest">Largest first</option><option value="status">Status code</option></select>
+  </div>
+  {preflights>0&&<div className="network-cors-note"><strong>{preflights} CORS preflight {preflights===1?'request':'requests'}</strong><p>These are automatic HTTP OPTIONS checks made by Chromium before certain cross-origin requests. They are not your separate Preflight CLI project.</p></div>}
+  <div className="network-summary-row"><span>{filtered.length} shown / {items.length} captured</span><span>Requests are collected only while this inspector is open.</span></div>
+  {items.length===0&&loading?
+   <div className="query-skeleton"><Skeleton height={13} width="38%"/>{Array.from({length:5},(_,i)=><div key={i}><Skeleton height={15} width="48%"/><Skeleton height={12} width="18%"/><Skeleton height={12} width="20%"/></div>)}</div>:
+   filtered.length===0?
+    <div className="panel-empty"><Activity size={24}/><strong>{items.length?'No matching requests':'No captured requests'}</strong><span>{items.length?'Try another filter or turn off Site domains only.':'Reload the current webpage to inspect its requests.'}</span></div>:
+    <div className="network-list network-v2-list">
+      <div className="network-header"><span>Resource & domain</span><span>Status</span><span>Time</span></div>
+      {filtered.map(item=><button key={item.id} className={'network-row '+(selected===item.id?'active':'')} onClick={()=>setSelected(selected===item.id?null:item.id)}>
+       <div className="network-name">
+        <strong title={item.url}>{getName(item.url)}</strong>
+        <small>{item.method==='OPTIONS'?'CORS preflight':item.method+' · '+item.type} · {host(item.url)}</small>
+        <span className="waterfall"><span style={{width:Math.max(3,((item.durationMs||0)/slowest)*100)+'%'}}/></span>
+       </div>
+       <span className={'http-status '+statusClass(item.status)}>{item.status??'—'}</span>
+       <span className="timing">{item.durationMs===null?'…':item.durationMs+' ms'}</span>
+      </button>)}
+    </div>}
+  {active&&<div className="request-detail">
+    <div className="request-detail-heading"><strong>Request breakdown</strong><button className="icon-button" aria-label="Close request details" onClick={()=>setSelected(null)}><X size={14}/></button></div>
+    <p className="break-url" title={active.url}>{active.url}</p>
+    <dl>
+      <dt>Origin</dt><dd>{host(active.url)}</dd>
+      <dt>Type</dt><dd>{active.method==='OPTIONS'?'CORS preflight':active.type}</dd>
+      <dt>Method</dt><dd>{active.method}</dd>
+      <dt>Status</dt><dd>{active.status??active.state}</dd>
+      <dt>Protocol</dt><dd>{active.protocol||'Not reported'}</dd>
+      <dt>Duration</dt><dd>{active.durationMs===null?'Pending':active.durationMs+' ms'}</dd>
+      <dt>Transfer</dt><dd>{formatBytes(active.size)}</dd>
+      <dt>MIME type</dt><dd>{active.mimeType||'Unknown'}</dd>
+      <dt>Response cache</dt><dd>{active.fromDiskCache?'Disk cache':active.fromServiceWorker?'Service worker':'Not reported'}</dd>
+      <dt>Redirects</dt><dd>{active.redirectCount}</dd>
+    </dl>
+    <div className="explain-box"><strong>What is this request?</strong><p>{active.method==='OPTIONS'?'Chromium checks which cross-origin requests the destination permits. This is normal HTTP traffic from the webpage, not another application.':networkExplanation(active)}</p></div>
+    {Object.entries(active.headers).length>0&&<><strong className="small-heading">Selected safe response headers</strong>
+      {Object.entries(active.headers).map(([key,value])=><p className="header-pair" key={key}><b>{key}</b><span>{value}</span></p>)}
+    </>}
+  </div>}
+  <p className="privacy-note">The inspector only receives events from the active Chromium tab, not your terminal or unrelated apps. Sensitive URL query strings, authorization and cookie values are excluded from this diagnostic view.</p>
+ </div>;
 }
 function SavedPanel({ state, command }: { state: BrowserState; command: (name: CommandName, payload?: Record<string,unknown>)=>void }) {
   if (state.panel === 'bookmarks') return <div className="side-section">
