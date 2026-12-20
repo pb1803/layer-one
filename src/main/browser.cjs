@@ -150,7 +150,9 @@ function layout() {
     }
   }
 }
-async function configureInspection() {
+let inspectionQueue=Promise.resolve();
+function configureInspection() {
+  const task=async()=>{
   for (const tab of tabs) {
     const wc = tab.view?.webContents;
     if (!wc || wc.isDestroyed()) continue;
@@ -175,6 +177,9 @@ async function configureInspection() {
       broadcast();
     }
   }
+  };
+  inspectionQueue=inspectionQueue.catch(()=>{}).then(task);
+  return inspectionQueue;
 }
 function setPanel(value) {
   panel = panel === value ? null : value;
