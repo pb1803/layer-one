@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createCapture, displayUrl, publicHeaders } = require('../src/main/network.cjs');
+const { createCapture, displayUrl, publicHeaders, publicRequestHeaders } = require('../src/main/network.cjs');
 
 test('redacts query strings and credentials in traced URLs', () =>
   assert.equal(displayUrl('https://user:pass@example.com/path?api_key=secret#fragment'), 'https://example.com/path'));
@@ -34,4 +34,13 @@ test('trace can be cleared explicitly', () => {
   tracker.ingest('Network.requestWillBeSent', { requestId: '1', timestamp: 1, request: { url: 'https://example.com' } });
   tracker.clear();
   assert.equal(tracker.size(), 0);
+});
+
+test('request metadata excludes cookies and authentication secrets',()=>{
+ assert.deepEqual(publicRequestHeaders({'Accept':'application/json','Sec-Fetch-Mode':'cors',Cookie:'sid=secret',Authorization:'Bearer abc'}),
+  {accept:'application/json','sec-fetch-mode':'cors'});
+ const cap=createCapture();
+ cap.ingest('Network.requestWillBeSent',{requestId:'request',timestamp:1,request:{url:'https://example.org/api',method:'POST',headers:{'Content-Type':'application/json',Cookie:'secret'}}});
+ const [item]=cap.list();
+ assert.deepEqual(item.requestHeaders,{'content-type':'application/json'});
 });

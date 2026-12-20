@@ -3,7 +3,7 @@ import {ArrowLeft,Check,Clipboard,Clock3,FileCode2,Info,ShieldCheck,Timer,Wifi} 
 export type RequestDetailsRecord={
  id:string;url:string;method:string;type:string;status:number|null;mimeType:string;protocol:string;
  fromDiskCache:boolean;fromServiceWorker:boolean;size:number;durationMs:number|null;
- state:string;headers:Record<string,string>;error?:string;redirectCount:number;
+ state:string;headers:Record<string,string>;requestHeaders:Record<string,string>;error?:string;redirectCount:number;
 };
 function bytes(n:number){return n>=1048576?(n/1048576).toFixed(2)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';}
 export function statusExplanation(status:number|null,error?:string){
@@ -75,8 +75,11 @@ export function NetworkRequestDrawer({item,onClose}: {item:RequestDetailsRecord;
    <dl className="request-details-grid">{meta.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </>}
   {tab==='headers'&&<>
-   <div className="request-explain-card"><ShieldCheck size={17}/><div><strong>Only safe response metadata is shown</strong>
+   <div className="request-explain-card"><ShieldCheck size={17}/><div><strong>Only safe request and response metadata is shown</strong>
     <p>Layer One intentionally does not record cookies, authorization tokens, request bodies, raw API payloads, or sensitive URL query parameters.</p></div></div>
+   <h3 className="request-drawer-heading">Request headers (safe subset)</h3>
+   {Object.keys(item.requestHeaders||{}).length===0?<p className="request-empty">No allowlisted request headers available.</p>:
+     <dl className="request-header-list">{Object.entries(item.requestHeaders).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
    <h3 className="request-drawer-heading">Response headers</h3>
    {Object.keys(item.headers).length===0?<p className="request-empty">No allowlisted response headers are available for this request.</p>:
      <dl className="request-header-list">{Object.entries(item.headers).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}

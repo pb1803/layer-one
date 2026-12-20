@@ -4,6 +4,14 @@
 // cookies, authorization headers or full query strings.
 const MAX_EVENTS = 250;
 const HEADER_ALLOWLIST = ['content-type', 'cache-control', 'content-encoding', 'content-length', 'server', 'vary', 'age', 'etag'];
+const REQUEST_ALLOWLIST = ['accept', 'accept-language', 'content-type', 'origin', 'sec-fetch-mode', 'sec-fetch-site', 'sec-fetch-dest'];
+function publicRequestHeaders(headers={}){
+ const output={};
+ for(const [key,value] of Object.entries(headers)){
+  if(REQUEST_ALLOWLIST.includes(key.toLowerCase())&&(typeof value==='string'||typeof value==='number'))output[key.toLowerCase()]=String(value).slice(0,300);
+ }
+ return output;
+}
 
 function displayUrl(raw) {
   try {
@@ -38,7 +46,7 @@ function createCapture(limit = MAX_EVENTS) {
         id, url: displayUrl(params.request?.url), method: String(params.request?.method || 'GET'),
         type: params.type || 'Other', status: null, mimeType: '', protocol: '',
         fromDiskCache: false, fromServiceWorker: false, size: 0, durationMs: null,
-        startedAt: Number(params.timestamp) || 0, state: 'pending', headers: {}, redirectCount: 0
+        startedAt: Number(params.timestamp) || 0, state: 'pending', headers: {}, requestHeaders: publicRequestHeaders(params.request?.headers), redirectCount: 0
       });
       while (requests.size > limit) requests.delete(requests.keys().next().value);
       return true;
@@ -71,8 +79,8 @@ function createCapture(limit = MAX_EVENTS) {
   return {
     ingest,
     clear: () => requests.clear(),
-    list: () => Array.from(requests.values()).reverse().map(item => ({ ...item, headers: { ...item.headers } })),
+    list: () => Array.from(requests.values()).reverse().map(item => ({ ...item, headers: { ...item.headers },requestHeaders:{...item.requestHeaders} })),
     size: () => requests.size
   };
 }
-module.exports = { createCapture, displayUrl, publicHeaders };
+module.exports = { createCapture, displayUrl, publicHeaders, publicRequestHeaders };

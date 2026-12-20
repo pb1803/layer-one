@@ -30,7 +30,7 @@ type DownloadRecord = { id: number; filename: string; url: string; state: string
 type NetworkRecord = {
   id: string; url: string; method: string; type: string; status: number | null;
   mimeType: string; protocol: string; fromDiskCache: boolean; fromServiceWorker: boolean;
-  size: number; durationMs: number | null; state: string; headers: Record<string,string>;
+  size: number; durationMs: number | null; state: string; headers: Record<string,string>; requestHeaders:Record<string,string>;
   error?: string; redirectCount: number;
 };
 type PanelName = 'learn' | 'privacy' | 'network' | 'performance' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
