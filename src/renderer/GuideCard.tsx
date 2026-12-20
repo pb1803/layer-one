@@ -1,10 +1,18 @@
 import {useState} from 'react';
 import {BookOpen,Check,ChevronDown,ChevronRight,Lightbulb} from 'lucide-react';
 
-export type GuideTopic='network'|'performance'|'experiments'|'os'|'sql'|'workspace'|'bookmarks'|'history'|'downloads'|'settings';
+export type GuideTopic='privacy'|'network'|'performance'|'experiments'|'os'|'sql'|'workspace'|'bookmarks'|'history'|'downloads'|'settings';
 
 type ModuleGuide={purpose:string;steps:string[];glossary:{word:string;meaning:string}[];warning?:string};
 export const MODULE_GUIDES:Record<GuideTopic,ModuleGuide>={
+ privacy:{
+  purpose:'Inspect this site’s HTTPS status, blocked-tracker count and an optional small built-in tracker-domain filter.',
+  steps:['Open any HTTPS website and click the shield beside the address bar.','Read the site name, connection status and current blocked count.','Optionally enable basic tracker blocking for that site and reload it. Turn off if the site stops working.'],
+  glossary:[{word:'HTTPS',meaning:'The site uses an encrypted transport connection; this does not guarantee the site itself is trustworthy.'},
+  {word:'Known trackers',meaning:'A limited built-in list of third-party telemetry domains, not a complete adblocking engine.'},
+  {word:'Blocked count',meaning:'The number of requests actually cancelled by this optional filter in the active tab.'}],
+  warning:'This is not Brave Shields, complete fingerprinting protection, full content filtering or a comprehensive security product.'
+ },
  network:{
   purpose:'See the real HTTP requests sent by this browser tab. A webpage is made of many separate files and API calls.',
   steps:['Open a website and keep Network X-Ray open. Reload once to capture its initial requests.','Click any request row to open its details drawer. Check the URL, method, status, duration, size and safe response headers.','Use Fetch/XHR for APIs, Images for photos, Errors for failed requests and CORS for automatic OPTIONS preflight checks.'],

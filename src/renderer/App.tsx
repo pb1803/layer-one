@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import {PerformancePanel, type NavigationTiming} from './PerformancePanel';
 import {GuideCard, type GuideTopic} from './GuideCard';
 import {NetworkRequestDrawer} from './NetworkRequestDrawer';
+import {PrivacyPanel,type ProtectionState} from './PrivacyPanel';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {IconAction,Skeleton,Menu} from './ui/Primitives';
 import {CommandMenu} from './CommandMenu';
@@ -18,7 +19,7 @@ import {
   Download, Trash2, Activity, Bookmark, PanelRightClose,
   ArrowUpRight, Database, FlaskConical, Cpu, FileText,
   PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen,
-  Gauge, Maximize2, Minimize2
+  Gauge, Maximize2, Minimize2, ShieldCheck, Shield
 } from 'lucide-react';
 
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number; timing:NavigationTiming|null };
@@ -31,9 +32,10 @@ type NetworkRecord = {
   size: number; durationMs: number | null; state: string; headers: Record<string,string>;
   error?: string; redirectCount: number;
 };
-type PanelName = 'network' | 'performance' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
+type PanelName = 'privacy' | 'network' | 'performance' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
 type BrowserState = {
   tabs: BrowserTab[]; activeId: number | null; panel: PanelName; panelWidth:number;
+  protection:ProtectionState;
   bookmarks: BookmarkRecord[]; history: VisitRecord[]; downloads: DownloadRecord[];
   network: NetworkRecord[];
   experiment: ExperimentState; experimentHistory: Comparison[];
@@ -51,7 +53,7 @@ type CommandName =
   | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory'
   | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report'
   | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details'
-  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab' | 'toggle-panel-size';
+  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab' | 'toggle-panel-size' | 'set-site-protection';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
@@ -63,7 +65,8 @@ interface Bridge {
 declare global { interface Window { layerOne: Bridge } }
 
 const empty: BrowserState = {
-  tabs: [], activeId: null, panel: null, panelWidth:400, bookmarks: [], history: [], downloads: [], network: [],
+  tabs: [], activeId: null, panel: null, panelWidth:400,
+  protection:{domain:'',enabled:false,blocked:0,https:false,supported:false,knownRules:0},bookmarks: [], history: [], downloads: [], network: [],
   experiment: { status:'idle', mode:null, profile:null, message:null, error:null, result:null },
   experimentHistory: [], osMetrics: [], osLabResult: null,
   sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
@@ -194,8 +197,8 @@ function SavedPanel({ state, command }: { state: BrowserState; command: (name: C
 }
 function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName,payload?:Record<string,unknown>)=>void}) {
   if (!state.panel) return null;
-  const name = {network:'Network X-Ray',performance:'Page Performance',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
-  const icon = {network:<Activity size={17}/>,performance:<Gauge size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
+  const name = {privacy:'Site controls',network:'Network X-Ray',performance:'Page Performance',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
+  const icon = {privacy:<ShieldCheck size={17}/>,network:<Activity size={17}/>,performance:<Gauge size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
   return <aside className="engineer-panel" aria-label={name}>
     <div className="side-head">
       <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':state.panel==='experiments'?'Compare real page loads':state.panel==='os'?'Live process data and interactive simulations':'Stored locally on this device'}</small></div>
@@ -204,7 +207,9 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
     </div>
     <div className="side-scroll">
       <GuideCard key={state.panel} topic={state.panel as GuideTopic}/>
-      {state.panel==='network'
+      {state.panel==='privacy'
+        ? <PrivacyPanel state={state.protection} onToggle={enabled=>command('set-site-protection',{enabled})} reload={()=>command('reload')}/>
+        : state.panel==='network'
         ? <NetworkPanel items={state.network} activeUrl={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
         : state.panel==='performance'
         ? <PerformancePanel timing={state.tabs.find(t=>t.id===state.activeId)?.timing||null} url={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} reload={()=>command('reload')}/>
@@ -409,7 +414,11 @@ export default function App() {
          title="View page-load timing" onClick={()=>panelAction('performance')}>
          <Gauge size={14}/>{active.loading?'Loading':((active.timing.elapsedMs||0)/1000).toFixed(1)+'s'}
        </button>}
-       <IconAction label="Find in page · Ctrl F" onClick={()=>setFindOpen(o=>!o)}><Search size={17}/></IconAction>
+       <IconAction label={state.protection.enabled?'Site tracker blocking enabled':'Site controls & connection'} className={state.panel==='privacy'?'selected':''} onClick={()=>panelAction('privacy')}>
+         {state.protection.enabled?<ShieldCheck size={17}/>:<Shield size={17}/>}
+       </IconAction>
+       {state.protection.blocked>0&&<span className="privacy-toolbar-count" title="Known tracker requests blocked in active tab">{state.protection.blocked}</span>}
+              <IconAction label="Find in page · Ctrl F" onClick={()=>setFindOpen(o=>!o)}><Search size={17}/></IconAction>
        <IconAction label="Bookmarks" className={state.panel==='bookmarks'?'selected':''} onClick={()=>panelAction('bookmarks')}><Bookmark size={17}/></IconAction>
        <IconAction label="Downloads · Ctrl J" className={state.panel==='downloads'?'selected':''} onClick={()=>panelAction('downloads')}><Download size={17}/></IconAction>
        <Menu.Root><Menu.Trigger asChild><button className="chrome-more" aria-label="Browser menu" title="Browser menu"><MoreHorizontal size={20}/></button></Menu.Trigger>

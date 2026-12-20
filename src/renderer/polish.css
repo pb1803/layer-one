@@ -330,3 +330,24 @@
 .nav-speed-chip.slow{color:#b87538;border-color:#eed3b5;background:#fff7ef}
 :root[data-theme="dark"] .nav-speed-chip.slow{background:#42311e;color:#f2bd78;border-color:#6c4b2d}
 @media(max-width:1120px){.nav-speed-chip{display:none}}
+
+.privacy-toolbar-count{font-size:9px;font-weight:850;color:var(--primary);background:var(--primary-soft);border-radius:11px;padding:3px 5px;margin-left:-8px}
+.privacy-panel .privacy-site-card{background:var(--surface-muted);border:1px solid var(--border);border-radius:14px;padding:16px;margin:12px 0}
+.privacy-site-header{display:flex;align-items:center;gap:10px;min-width:0}
+.privacy-site-icon{width:37px;height:37px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--primary-soft);border-radius:10px;color:var(--primary)}
+.privacy-site-header>div{flex:1;min-width:0}.privacy-site-header strong,.privacy-site-header small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.privacy-site-header strong{font-size:13px}.privacy-site-header small{font-size:10px;color:var(--muted);margin-top:5px}
+.privacy-site-header>svg{color:var(--primary)}
+.privacy-blocked{margin-top:17px;padding-top:15px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:center}
+.privacy-blocked>strong{font-size:31px;color:var(--text);font-family:Manrope}
+.privacy-blocked>span{font-size:11px;font-weight:650;color:var(--text);line-height:1.5}
+.privacy-blocked small{font-size:10px;font-weight:450;color:var(--muted)}
+.privacy-control-card{border:1px solid var(--border);border-radius:13px;padding:15px;margin:13px 0;background:var(--surface)}
+.privacy-control-title{display:flex;align-items:center;gap:8px;color:var(--primary);font-size:12px}
+.privacy-control-card>p{font-size:11px;color:var(--muted);line-height:1.65;margin:10px 0}
+.privacy-reload{padding:10px 12px;display:flex;align-items:center;gap:8px;background:var(--primary-soft);border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--primary)}
+.privacy-reload:disabled{opacity:.45}
+.privacy-status-grid{display:flex;flex-direction:column;gap:9px;margin:14px 0}
+.privacy-status-grid>div{display:grid;grid-template-columns:24px 1fr;column-gap:9px;align-items:start;border:1px solid var(--border);border-radius:10px;padding:12px}
+.privacy-status-grid svg{grid-row:span 2;color:var(--primary)}
+.privacy-status-grid strong{font-size:11px;color:var(--text)}.privacy-status-grid small{color:var(--muted);font-size:10px;margin-top:4px;line-height:1.5}
