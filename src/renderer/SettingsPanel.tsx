@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {AlertTriangle,Shield,SlidersHorizontal,Trash2,Monitor,Search,ZoomIn,Info} from 'lucide-react';
 import {SurfaceSection,Toggle,Modal} from './ui/Primitives';
-export type Preferences={theme:'light'|'dark'|'system';searchEngine:'google'|'duckduckgo'|'bing';restoreTabs:boolean;showBookmarksBar:boolean;compactTabs:boolean;zoomFactor:number};
+export type Preferences={theme:'light'|'dark'|'system';searchEngine:'google'|'duckduckgo'|'bing';restoreTabs:boolean;showBookmarksBar:boolean;showEngineeringRail:boolean;compactTabs:boolean;zoomFactor:number};
 export function SettingsPanel({preferences,onChange,onClear,version}:{
  preferences:Preferences;onChange:(updates:Partial<Preferences>)=>void;onClear:(kinds:string[])=>void;version:string;
 }){
@@ -16,6 +16,7 @@ export function SettingsPanel({preferences,onChange,onClear,version}:{
      </select></label>
      <Toggle checked={preferences.compactTabs} onChange={v=>onChange({compactTabs:v})} label="Compact tabs" description="Fit more open webpages on the tab strip."/>
      <Toggle checked={preferences.showBookmarksBar} onChange={v=>onChange({showBookmarksBar:v})} label="Bookmarks bar" description="Quick access directly below the address bar."/>
+     <Toggle checked={preferences.showEngineeringRail} onChange={v=>onChange({showEngineeringRail:v})} label="Engineering sidebar" description="Show or hide developer tools so websites get more viewing space."/>
    </SurfaceSection>
    <SurfaceSection title="Search and navigation">
      <label className="field-label"><Search size={14}/> Default search engine<select value={preferences.searchEngine} onChange={e=>onChange({searchEngine:e.target.value as Preferences['searchEngine']})}>

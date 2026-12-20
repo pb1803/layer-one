@@ -15,3 +15,9 @@ test('search engine URLs encode quotes and ampersands',()=>{
  assert.match(searchUrl('hello','duckduckgo'),/^https:\/\/duckduckgo.com\//);
 });
 test('tab titles reject control characters',()=>{assert.equal(validateTabTitle('My\u0000\u0007 tab'),'My tab');});
+
+test('engineering sidebar can be collapsed independently of lab panels',()=>{
+ const defaults=normalizePreferences({});
+ assert.equal(defaults.showEngineeringRail,true);
+ assert.equal(normalizePreferences({...defaults,showEngineeringRail:false}).showEngineeringRail,false);
+});

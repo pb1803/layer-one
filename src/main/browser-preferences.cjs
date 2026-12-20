@@ -1,7 +1,7 @@
 'use strict';
 const ALLOWED_THEMES = new Set(['light','dark','system']);
 const ALLOWED_ENGINES = new Set(['google','duckduckgo','bing']);
-const DEFAULT_PREFS=Object.freeze({theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,compactTabs:false,zoomFactor:1});
+const DEFAULT_PREFS=Object.freeze({theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,showEngineeringRail:true,compactTabs:false,zoomFactor:1});
 function normalizePreferences(input={}){
   if(!input||typeof input!=='object'||Array.isArray(input))return {...DEFAULT_PREFS};
   const zoom=Number(input.zoomFactor);
@@ -10,6 +10,7 @@ function normalizePreferences(input={}){
     searchEngine:ALLOWED_ENGINES.has(input.searchEngine)?input.searchEngine:DEFAULT_PREFS.searchEngine,
     restoreTabs:typeof input.restoreTabs==='boolean'?input.restoreTabs:DEFAULT_PREFS.restoreTabs,
     showBookmarksBar:typeof input.showBookmarksBar==='boolean'?input.showBookmarksBar:DEFAULT_PREFS.showBookmarksBar,
+    showEngineeringRail:typeof input.showEngineeringRail==='boolean'?input.showEngineeringRail:DEFAULT_PREFS.showEngineeringRail,
     compactTabs:typeof input.compactTabs==='boolean'?input.compactTabs:DEFAULT_PREFS.compactTabs,
     zoomFactor:Number.isFinite(zoom)&&zoom>=0.5&&zoom<=2?Math.round(zoom*100)/100:DEFAULT_PREFS.zoomFactor
   };

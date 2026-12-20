@@ -19,7 +19,7 @@ import {
   Download, Trash2, Activity, Bookmark, PanelRightClose,
   ArrowUpRight, Database, FlaskConical, Cpu, FileText,
   PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen,
-  Gauge, Maximize2, Minimize2, ShieldCheck, Shield
+  Gauge, Maximize2, Minimize2, ShieldCheck, Shield, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number; timing:NavigationTiming|null };
@@ -70,7 +70,7 @@ const empty: BrowserState = {
   experiment: { status:'idle', mode:null, profile:null, message:null, error:null, result:null },
   experimentHistory: [], osMetrics: [], osLabResult: null,
   sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
-  preferences:{theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,compactTabs:false,zoomFactor:1},
+  preferences:{theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,showEngineeringRail:true,compactTabs:false,zoomFactor:1},
   findState:{visible:false,query:'',matches:0,active:0},currentDownload:null,
   browserInfo:{version:'1.0.0-alpha.3',engine:'Chromium',electron:'Electron'},recentlyClosedCount:0
 };
@@ -344,7 +344,7 @@ export default function App() {
   },[onCommand,prefs.zoomFactor,state.tabs,state.activeId]);
   const panelAction=(name:string)=>run('open-panel',{name});
   const showStart=ready && isHome;
-  const appClass=['app-shell','browser-v2',state.panel?'has-side-panel':'',prefs.compactTabs?'compact-tabs':'',prefs.showBookmarksBar?'has-bookmarks-bar':''].filter(Boolean).join(' ');
+  const appClass=['app-shell','browser-v2',state.panel?'has-side-panel':'',prefs.compactTabs?'compact-tabs':'',prefs.showBookmarksBar?'has-bookmarks-bar':'',prefs.showEngineeringRail?'':'rail-collapsed'].filter(Boolean).join(' ');
   const rail=[
     {id:'network',name:'Network X-Ray',icon:<Activity size={19}/>},
     {id:'performance',name:'Page Performance',icon:<Gauge size={19}/>},
@@ -414,6 +414,7 @@ export default function App() {
          title="View page-load timing" onClick={()=>panelAction('performance')}>
          <Gauge size={14}/>{active.loading?'Loading':((active.timing.elapsedMs||0)/1000).toFixed(1)+'s'}
        </button>}
+       <IconAction label={prefs.showEngineeringRail?'Hide engineering sidebar':'Show engineering sidebar'} onClick={()=>run('set-preferences',{updates:{showEngineeringRail:!prefs.showEngineeringRail}})}>{prefs.showEngineeringRail?<PanelLeftClose size={17}/>:<PanelLeftOpen size={17}/>}</IconAction>
        <IconAction label={state.protection.enabled?'Site tracker blocking enabled':'Site controls & connection'} className={state.panel==='privacy'?'selected':''} onClick={()=>panelAction('privacy')}>
          {state.protection.enabled?<ShieldCheck size={17}/>:<Shield size={17}/>}
        </IconAction>

@@ -351,3 +351,9 @@
 .privacy-status-grid>div{display:grid;grid-template-columns:24px 1fr;column-gap:9px;align-items:start;border:1px solid var(--border);border-radius:10px;padding:12px}
 .privacy-status-grid svg{grid-row:span 2;color:var(--primary)}
 .privacy-status-grid strong{font-size:11px;color:var(--text)}.privacy-status-grid small{color:var(--muted);font-size:10px;margin-top:4px;line-height:1.5}
+
+.browser-v2.rail-collapsed .browser-rail{display:none}
+.browser-v2.rail-collapsed .newtab{margin-left:0}
+.browser-v2.rail-collapsed .newtab-loading{margin-left:0}
+.browser-v2.rail-collapsed.has-side-panel .newtab{width:calc(100% - min(var(--tool-panel-width,400px),48vw))}
+.browser-v2.rail-collapsed .download-progress{left:20px}

@@ -20,6 +20,7 @@ const {dialog}=require('electron');
 const BASE_CHROME_HEIGHT = 112;
 function chromeHeight(){return preferences.showBookmarksBar?144:BASE_CHROME_HEIGHT;}
 const SIDE_RAIL_WIDTH = 66;
+function effectiveRailWidth(){return preferences.showEngineeringRail?SIDE_RAIL_WIDTH:0;}
 const MAX_TABS = 30;
 let panelWidth = 400;
 const START_PAGE = 'layerone://newtab';
@@ -131,7 +132,7 @@ function sizeView(view) {
   const [width, height] = windowRef.getContentSize();
   const reserve = panel ? Math.min(panelWidth, Math.floor(width * 0.48)) : 0;
   view.setBounds({
-    x: SIDE_RAIL_WIDTH, y: chromeHeight(), width: Math.max(0, width - reserve - SIDE_RAIL_WIDTH),
+    x: effectiveRailWidth(), y: chromeHeight(), width: Math.max(0, width - reserve - effectiveRailWidth()),
     height: Math.max(0, height - chromeHeight())
   });
 }
@@ -500,6 +501,7 @@ async function dispatch(command, payload = {}) {
     case 'set-preferences':{
       preferences=normalizePreferences({...preferences,...payload.updates});
       store.savePreferences(preferences);
+      layout();
       for(const item of tabs)if(item.view&&!item.view.webContents.isDestroyed())item.view.webContents.setZoomFactor(preferences.zoomFactor);
       break;
     }
