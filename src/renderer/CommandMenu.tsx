@@ -21,7 +21,8 @@ export function CommandMenu({open,onOpenChange,onCommand,onNavigate,history,book
    {id:'workspace',label:'Engineering Workspace',description:'Saved technical reports',icon:<FileText size={16}/>,action:()=>onCommand('open-panel',{name:'workspace'})},
    {id:'bookmarks',label:'Bookmarks',description:'Your saved webpages',icon:<Bookmark size={16}/>,action:()=>onCommand('open-panel',{name:'bookmarks'})},
    {id:'history',label:'History',description:'Recently visited websites',icon:<History size={16}/>,action:()=>onCommand('open-panel',{name:'history'})},
-   {id:'settings',label:'Browser settings',description:'Personalize Layer One',icon:<Settings2 size={16}/>,action:()=>onCommand('open-panel',{name:'settings'})}
+   {id:'settings',label:'Browser settings',description:'Personalize Layer One',icon:<Settings2 size={16}/>,action:()=>onCommand('open-panel',{name:'settings'})},
+   {id:'learn',label:'Help and getting started',description:'Step-by-step guides for every engineering tool',icon:<Command size={16}/>,action:()=>onCommand('open-panel',{name:'learn'})}
  ];
  const choices=useMemo(()=>{
    const q=query.trim().toLowerCase();

@@ -3,6 +3,7 @@ import {PerformancePanel, type NavigationTiming} from './PerformancePanel';
 import {GuideCard, type GuideTopic} from './GuideCard';
 import {NetworkRequestDrawer} from './NetworkRequestDrawer';
 import {PrivacyPanel,type ProtectionState} from './PrivacyPanel';
+import {HelpCenterPanel} from './HelpCenterPanel';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {IconAction,Skeleton,Menu} from './ui/Primitives';
 import {CommandMenu} from './CommandMenu';
@@ -19,7 +20,7 @@ import {
   Download, Trash2, Activity, Bookmark, PanelRightClose,
   ArrowUpRight, Database, FlaskConical, Cpu, FileText,
   PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen,
-  Gauge, Maximize2, Minimize2, ShieldCheck, Shield, PanelLeftClose, PanelLeftOpen
+  Gauge, Maximize2, Minimize2, ShieldCheck, Shield, PanelLeftClose, PanelLeftOpen, CircleHelp
 } from 'lucide-react';
 
 type BrowserTab = { id: number; title: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean; error: string | null; muted:boolean; zoom:number; timing:NavigationTiming|null };
@@ -32,7 +33,7 @@ type NetworkRecord = {
   size: number; durationMs: number | null; state: string; headers: Record<string,string>;
   error?: string; redirectCount: number;
 };
-type PanelName = 'privacy' | 'network' | 'performance' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
+type PanelName = 'learn' | 'privacy' | 'network' | 'performance' | 'experiments' | 'os' | 'sql' | 'workspace' | 'settings' | 'bookmarks' | 'history' | 'downloads' | null;
 type BrowserState = {
   tabs: BrowserTab[]; activeId: number | null; panel: PanelName; panelWidth:number;
   protection:ProtectionState;
@@ -197,8 +198,8 @@ function SavedPanel({ state, command }: { state: BrowserState; command: (name: C
 }
 function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName,payload?:Record<string,unknown>)=>void}) {
   if (!state.panel) return null;
-  const name = {privacy:'Site controls',network:'Network X-Ray',performance:'Page Performance',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
-  const icon = {privacy:<ShieldCheck size={17}/>,network:<Activity size={17}/>,performance:<Gauge size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
+  const name = {learn:'Help & tour',privacy:'Site controls',network:'Network X-Ray',performance:'Page Performance',experiments:'Network Lab',os:'OS Explorer',sql:'SQL Laboratory',workspace:'Workspace',settings:'Settings',bookmarks:'Bookmarks',history:'History',downloads:'Downloads'}[state.panel];
+  const icon = {learn:<CircleHelp size={17}/>,privacy:<ShieldCheck size={17}/>,network:<Activity size={17}/>,performance:<Gauge size={17}/>,experiments:<FlaskConical size={17}/>,os:<Cpu size={17}/>,sql:<Database size={17}/>,workspace:<FileText size={17}/>,settings:<Settings2 size={17}/>,bookmarks:<Bookmark size={17}/>,history:<History size={17}/>,downloads:<Download size={17}/>} [state.panel];
   return <aside className="engineer-panel" aria-label={name}>
     <div className="side-head">
       <span className="side-head-icon">{icon}</span><div><strong>{name}</strong><small>{state.panel==='network'?'Real Chromium network events':state.panel==='experiments'?'Compare real page loads':state.panel==='os'?'Live process data and interactive simulations':'Stored locally on this device'}</small></div>
@@ -206,8 +207,10 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
       <button className="icon-button" title="Close panel" onClick={()=>command('open-panel',{name:null})}><PanelRightClose size={18}/></button>
     </div>
     <div className="side-scroll">
-      <GuideCard key={state.panel} topic={state.panel as GuideTopic}/>
-      {state.panel==='privacy'
+      {state.panel!=='learn'&&<GuideCard key={state.panel} topic={state.panel as GuideTopic}/>}
+      {state.panel==='learn'
+        ? <HelpCenterPanel openPanel={name=>command('open-panel',{name})}/>
+        : state.panel==='privacy'
         ? <PrivacyPanel state={state.protection} onToggle={enabled=>command('set-site-protection',{enabled})} reload={()=>command('reload')}/>
         : state.panel==='network'
         ? <NetworkPanel items={state.network} activeUrl={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
@@ -433,6 +436,7 @@ export default function App() {
          <Menu.Separator className="browser-menu-separator"/>
          <Menu.Item onSelect={()=>panelAction('history')} className="browser-menu-item"><History size={16}/> History <kbd>Ctrl H</kbd></Menu.Item>
          <Menu.Item onSelect={()=>panelAction('downloads')} className="browser-menu-item"><Download size={16}/> Downloads <kbd>Ctrl J</kbd></Menu.Item>
+         <Menu.Item onSelect={()=>panelAction('learn')} className="browser-menu-item"><CircleHelp size={16}/> Help & first-time tour</Menu.Item>
          <Menu.Item onSelect={()=>panelAction('settings')} className="browser-menu-item"><Settings2 size={16}/> Settings</Menu.Item>
          <Menu.Item onSelect={()=>run('export-bookmarks')} className="browser-menu-item"><Bookmark size={16}/> Export bookmarks</Menu.Item>
          <Menu.Item onSelect={()=>run('import-bookmarks')} className="browser-menu-item"><BookOpen size={16}/> Import bookmarks</Menu.Item>
@@ -464,6 +468,7 @@ export default function App() {
        {rail.map(item=><IconAction key={item.id} label={item.name} className={'rail-btn '+(state.panel===item.id?'active':'')} onClick={()=>panelAction(item.id)}>{item.icon}</IconAction>)}
      </div>
      <div className="rail-footer"><div className="rail-rule"/>
+       <IconAction label="Help and first-time tour" className={state.panel==='learn'?'active':''} onClick={()=>panelAction('learn')}><CircleHelp size={19}/></IconAction>
        <IconAction label="History" className={state.panel==='history'?'active':''} onClick={()=>panelAction('history')}><History size={19}/></IconAction>
        <IconAction label="Settings" className={state.panel==='settings'?'active':''} onClick={()=>panelAction('settings')}><Settings2 size={19}/></IconAction>
      </div>

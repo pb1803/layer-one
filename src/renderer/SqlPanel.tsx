@@ -5,6 +5,7 @@ export type SqlResult={columns:string[];rows:(string|number|null)[][];limited:bo
 export type Benchmark={query:string;rows:number;before:{medianMs:number;count:number;plan:string[][]};after:{medianMs:number;count:number;plan:string[][]};ratio:number|null;note:string};
 export type SqlState={status:string;queryResult:SqlResult|null;benchmark:Benchmark|null;error:string|null};
 const templates=[
+ ['First query','SELECT id, name, salary FROM employees LIMIT 10'],
  ['Filter','SELECT name, salary FROM employees WHERE salary > 125000 ORDER BY salary DESC LIMIT 15'],
  ['Join','SELECT d.name AS department, COUNT(*) AS headcount FROM employees e JOIN departments d ON e.department_id=d.id GROUP BY d.name'],
  ['Plan','EXPLAIN QUERY PLAN SELECT * FROM employees WHERE salary BETWEEN 70000 AND 71000']
@@ -15,6 +16,11 @@ export function SqlPanel({state,run,benchmark,save}:{state:SqlState;run:(sql:str
  const result=state.queryResult,analysis=state.benchmark;
  return <div className="side-section sql-panel">
   <div className="lab-intro"><span className="lab-logo"><Database size={20}/></span><div><strong>SQL Laboratory</strong><small>12,000 employees · 5 departments · local SQLite/Wasm</small></div></div>
+  <details className="sql-schema-guide"><summary>What database am I querying? See tables & columns</summary>
+    <p><strong>employees</strong> — id, name, department_id, salary, joined (12,000 example rows)</p>
+    <p><strong>departments</strong> — id, name (5 example rows)</p>
+    <p>Use <code>employees.department_id = departments.id</code> to join the two tables. This is sample data inside your browser, not data from the website you are visiting.</p>
+  </details>
   <div className="sql-templates">{templates.map(([name,example])=><button key={name} onClick={()=>setQuery(example)}>{name}</button>)}</div>
   <label className="field-label">SQL editor (read-only SELECT)
    <textarea rows={7} spellCheck={false} value={query} onChange={event=>setQuery(event.target.value)}/></label>
@@ -26,6 +32,7 @@ export function SqlPanel({state,run,benchmark,save}:{state:SqlState;run:(sql:str
    <div className="sql-results-scroll"><table className="sim-table"><thead><tr>{result.columns.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{result.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{String(cell??'NULL')}</td>)}</tr>)}</tbody></table></div>
    {result.limited&&<p className="exp-footnote">Output capped at 200 rows.</p>}
    <strong className="small-heading">SQLite query plan</strong>
+   <p className="sql-plan-hint">SCAN means SQLite reads rows from a table. SEARCH USING INDEX means an index helps locate matching rows.</p>
    <div className="query-plan">{result.plan.map((node,i)=><div key={i}>{String(node[3]??node.join(' '))}</div>)}</div>
   </div>}
   <div className="lab-history-head"><span><BarChart3 size={15}/> Indexing experiment</span></div>

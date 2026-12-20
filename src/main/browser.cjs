@@ -588,7 +588,7 @@ async function dispatch(command, payload = {}) {
     case 'clear-history': store.clearHistory(); break;
     case 'open-panel':
       if (payload.name === null) { panel=null; setPanel(null); }
-      else if (['network', 'performance', 'experiments', 'os', 'sql', 'workspace', 'privacy', 'bookmarks', 'history', 'downloads','settings'].includes(payload.name)) setPanel(payload.name);
+      else if (['network', 'performance', 'experiments', 'os', 'sql', 'workspace', 'privacy', 'learn', 'bookmarks', 'history', 'downloads','settings'].includes(payload.name)) setPanel(payload.name);
       break;
     case 'clear-network': tab?.capture.clear(); break;
     case 'start-experiment':

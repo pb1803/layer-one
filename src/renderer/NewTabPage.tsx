@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowRight,Search,Globe2,BookOpen,Code2,FlaskConical,Cpu,Database,FileText,ArrowUpRight,Plus,Command,Gauge} from 'lucide-react';
+import {ArrowRight,Search,Globe2,BookOpen,Code2,FlaskConical,Cpu,Database,FileText,ArrowUpRight,Plus,Command,Gauge,HelpCircle} from 'lucide-react';
 import {Skeleton} from './ui/Primitives';
 type Item={title:string;url:string;accent:string;icon:string};
 const favorites:Item[]=[
@@ -24,7 +24,7 @@ export function NewTabPage({navigate,openPanel,ready,bookmarks}:{
  return <main className="newtab" aria-label="Layer One new tab">
    <div className="newtab-bg"/>
    <div className="newtab-layout">
-     <div className="newtab-topline"><div className="eyebrow"><span className="eyebrow-dot"/> YOUR ENGINEERING BROWSER</div><span className="newtab-hint"><Command size={13}/> Ctrl + K for commands</span></div>
+     <div className="newtab-topline"><div className="eyebrow"><span className="eyebrow-dot"/> YOUR ENGINEERING BROWSER</div><button className="newtab-hint newtab-help" onClick={()=>openPanel('learn')}><HelpCircle size={14}/> First time? Take a tour</button></div>
      <div className="newtab-hero"><div className="newtab-monogram">L<span>1</span></div><h1>A better way to <em>explore.</em></h1><p>Explore the web. Understand the systems behind it.</p></div>
      <form className="newtab-search" onSubmit={event=>{event.preventDefault();if(search.trim())navigate(search);}}>
        <Search size={20}/><input aria-label="Search the web" placeholder="Search the web or enter an address" value={search} onChange={e=>setSearch(e.target.value)}/>
