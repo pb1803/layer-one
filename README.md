@@ -1,3 +1,11 @@
+## First-time guide (Alpha 4)
+
+**Start with [the complete user guide](docs/USER_GUIDE.md).** It explains every engineering tool, gives example requests and SQL queries, describes OS simulations, and shows how to use the new Help & Tour panel.
+
+Alpha 4 introduces an immediately visible **Network request drawer** (Overview, allowlisted Request/Response headers, Timing); one-time step-by-step help cards and definitions in every tool; a dedicated in-app Help & Tour; sample database schema tips; optional hiding of the engineering sidebar; and an honestly labeled, opt-in site protection switch inspired by Brave's site controls. The tracker switch uses a small local known-domain list and is **not** a replacement for Brave Shields or a security-reviewed browser. Per-site settings are saved locally. The native Electron smoke suite exercises clicking a network request and seeing its drawer before moving to other experiments.
+
+---
+
 # Layer One
 
 A Chromium-based engineering browser with a polished desktop UI, integrated Network X-Ray diagnostics, an Operating Systems Explorer, an SQL Laboratory, and a local-first reporting workspace.

@@ -20,3 +20,9 @@ Test real sites on Windows (logins, navigation and redirects, CSP behavior, down
 ## Alpha 2 UI security
 
 The browser chrome uses Radix primitives to constrain focus in modal dialogs and ensure menus are keyboard accessible. The command palette only triggers a fixed list of supported IPC commands. User preferences are validated before persistence and cover only known setting keys, zoom bounds and supported search engines. Bookmark imports require a Layer One JSON export envelope, are capped in size, and revalidate each HTTP(S) URL. Saving a page capture asks for a native destination before creating the PNG.
+
+## Alpha 4 user-facing site controls
+
+Layer One has an **opt-in basic tracker rule set**, controlled per site and off by default. It compares outgoing third-party HTTP(S) subresource destinations against a small static set of known telemetry hosts and cancels matching requests using Electron's session webRequest API. A tab's displayed blocked counter includes only actual cancellations, reset on navigation. This is a deliberately limited educational feature and must not be described as complete Brave Shields, a complete ad blocker, or fingerprinting protection. Filtering can break website features; users can disable it for the affected site. The right-side Privacy panel reports the HTTPS URL scheme and permissions posture. HTTPS does not certify the legitimacy of the website.
+
+The Network X-Ray drawer exposes **allowlisted** metadata headers only, without cookies, authorization values, secret API headers, request bodies, response bodies, or original URL query strings. This privacy-conscious subset is intentionally less detailed than a full DevTools recorder.

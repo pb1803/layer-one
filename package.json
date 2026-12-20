@@ -1,6 +1,6 @@
 {
   "name": "layer-one",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.0-alpha.4",
   "description": "Layer One — Chromium engineering browser with network, OS and SQL labs",
   "main": "src/main/browser.cjs",
   "scripts": {
