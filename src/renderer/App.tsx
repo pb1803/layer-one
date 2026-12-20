@@ -14,7 +14,7 @@ import {
   ArrowLeft, ArrowRight, RotateCw, X, Plus, Search, Globe2, House, LockKeyhole,
   Code2, Command, AlertCircle, LoaderCircle, Star, History,
   Download, Trash2, Activity, Bookmark, PanelRightClose,
-  ArrowUpRight, Database, ListFilter, FlaskConical, Cpu, FileText,
+  ArrowUpRight, Database, FlaskConical, Cpu, FileText,
   PanelsTopLeft, VolumeX, MoreHorizontal, Copy, Settings2, ChevronDown, ChevronUp, BookOpen,
   Gauge, Maximize2, Minimize2
 } from 'lucide-react';
