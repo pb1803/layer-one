@@ -1,0 +1,46 @@
+name: Bug report
+description: Report reproducible Layer One behavior
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please redact personal information, passwords, tokens, cookies and private account URLs."
+  - type: input
+    id: version
+    attributes:
+      label: Layer One version
+      placeholder: "1.0.0-alpha.4"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Windows version and memory
+      placeholder: "Windows 11 x64, 16 GB RAM"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include public website if applicable
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and any timing
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted screenshots and logs
+      description: Never include authenticated payloads or private data
