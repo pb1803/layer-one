@@ -11,3 +11,5 @@ release/
 *.blockmap
 
 ci-artifacts/
+
+build/

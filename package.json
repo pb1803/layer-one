@@ -10,8 +10,9 @@
     "start": "electron .",
     "check": "npm run test && npm run build",
     "smoke:desktop": "node scripts/electron-smoke.cjs",
-    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
-    "dist:dir": "electron-builder --dir --publish never"
+    "dist:win": "npm run icon && electron-builder --win nsis portable --x64 --publish never",
+    "dist:dir": "electron-builder --dir --publish never",
+    "icon": "node scripts/generate-icons.cjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
