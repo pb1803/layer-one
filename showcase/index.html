@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layer One — The browser that makes computer science visible</title>
+<meta name="description" content="A Chromium desktop browser with Network X-Ray, page performance analysis, OS scheduling simulators, SQL query plans, and a local-first engineering workspace.">
+<meta property="og:title" content="Layer One — Engineering Browser">
+<meta property="og:description" content="Browse real websites. Inspect networking, OS processes and SQLite plans. Available as a Windows desktop alpha.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/brand.svg">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css">
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar"><div class="nav-inner">
+<a href="#top" class="brand"><span class="brand-mark">L<span>1</span></span><span>Layer One</span></a>
+<nav aria-label="Main"><a href="#features">Features</a><a href="#screenshots">Screenshots</a><a href="#architecture">Architecture</a><a href="#faq">FAQ</a></nav>
+<a class="nav-github" href="https://github.com/pb1803/layer-one" target="_blank" rel="noopener noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main id="main">
+<section class="hero" id="top"><div class="hero-grid">
+<div class="hero-copy"><div class="eyebrow"><span class="eyedot"></span> DESKTOP BROWSER · ENGINEERING WORKBENCH</div>
+<h1>Browse the web.<br><span>Understand the systems behind it.</span></h1>
+<p>A real Chromium browser that turns HTTP requests, page performance, operating-system algorithms and SQLite query plans into something you can actually explore.</p>
+<div class="hero-actions"><a class="button primary" href="https://github.com/pb1803/layer-one/releases/latest">Download for Windows <span aria-hidden="true">↗</span></a><a class="button ghost" href="https://github.com/pb1803/layer-one/blob/main/docs/DEMO.md">See the 3-min demo <span aria-hidden="true">→</span></a></div>
+<div class="hero-note"><span class="status-dot"></span> Local-first • Open-source MIT • Unsigned public alpha</div>
+</div>
+<div class="hero-preview"><div class="browser-header"><span class="dots"><i></i><i></i><i></i></span><span>Layer One — browser start page</span><span class="live-tag">DESKTOP UI</span></div><img src="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/start-page.png" alt="Actual Layer One Electron start page with an engineering sidebar" loading="eager"><div class="preview-bottom"><span>Real Electron screenshot · CI smoke test</span><span>React + Chromium</span></div></div>
+</div></section>
+<div class="trustbar"><span>BUILT ON</span><b>Chromium</b><b>Electron</b><b>React + TypeScript</b><b>SQLite / WASM</b><b>Chrome DevTools Protocol</b></div>
+<section class="section" id="features"><div class="section-header"><span class="kicker">ONE WORKSPACE · FIVE CORE CAPABILITIES</span><h2>Tools you usually need<br>five different apps for.</h2><p>Open an engineering tool when you need it. Hide the sidebar when you just want to browse.</p></div>
+<div class="feature-grid">
+<article class="feature-card feature-big"><div class="feature-icon">↗</div><span class="feature-label">01 / COMPUTER NETWORKS</span><h3>Network X-Ray</h3><p>Capture requests made by the active Chromium tab. Filter by resource type, inspect real HTTP statuses, view privacy-conscious request/response headers, and understand CORS preflight traffic.</p><div class="mini-chips"><span>HTTP status</span><span>Fetch/XHR</span><span>CDP events</span><span>CORS</span></div></article>
+<article class="feature-card"><div class="feature-icon">◴</div><span class="feature-label">02 / WEB PERFORMANCE</span><h3>Page Performance & Network Lab</h3><p>Compare first-byte, first-paint and DOM timings. Run controlled two-pass cache and throttled-network experiments.</p><div class="mini-chips"><span>TTFB</span><span>Cache A/B</span><span>Fast/Slow 3G</span></div></article>
+<article class="feature-card"><div class="feature-icon">▤</div><span class="feature-label">03 / OPERATING SYSTEMS</span><h3>OS Explorer</h3><p>Inspect real Chromium process metrics, then simulate CPU scheduling and page replacement algorithms.</p><div class="mini-chips"><span>FCFS / RR</span><span>LRU / FIFO</span><span>Gantt charts</span></div></article>
+<article class="feature-card"><div class="feature-icon">⌘</div><span class="feature-label">04 / DATABASE SYSTEMS</span><h3>SQL Laboratory</h3><p>Execute read-only queries on an isolated SQLite/WASM dataset, inspect EXPLAIN QUERY PLAN and compare indexed vs unindexed execution.</p><div class="mini-chips"><span>SQLite</span><span>Query plans</span><span>12,000 demo rows</span></div></article>
+<article class="feature-card"><div class="feature-icon">◫</div><span class="feature-label">05 / DOCUMENTATION</span><h3>Engineering Workspace</h3><p>Turn lab observations into saved local reports and export Markdown. A built-in tour explains every module to first-time users.</p><div class="mini-chips"><span>Local reports</span><span>Markdown</span><span>Guided learning</span></div></article>
+</div></section>
+<section class="section screenshots" id="screenshots"><div class="section-header"><span class="kicker">ACTUAL ELECTRON CAPTURES</span><h2>Built to browse first.<br>Inspect when curious.</h2><p>These screenshots come from the native Electron smoke test and show a local, synthetic test page—not a user's private session.</p></div>
+<div class="screen-grid">
+<figure class="screen-card"><a href="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/start-page.png"><img src="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/start-page.png" loading="lazy" alt="Layer One start page with search and quick engineering tool access"></a><figcaption><b>Browsing home</b><span>Familiar navigation, developer tools only when needed</span></figcaption></figure>
+<figure class="screen-card"><a href="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/request-inspector.png"><img src="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/request-inspector.png" loading="lazy" alt="Network X-Ray selected request drawer in Electron"></a><figcaption><b>Open a request</b><span>Real request metadata, safe headers and explanatory detail</span></figcaption></figure>
+</div></section>
+<section class="section architecture" id="architecture"><div class="section-header"><span class="kicker">ENGINEERING · NOT A CHROMIUM FORK</span><h2>Real browser. Original learning engines.</h2><p>Electron and Chromium handle webpage rendering. Layer One adds a restricted bridge, local storage, CDP diagnostics and original Computer Science algorithms.</p></div>
+<div class="architecture-image"><a href="https://github.com/pb1803/layer-one/blob/main/docs/ARCHITECTURE.md"><img src="https://raw.githubusercontent.com/pb1803/layer-one/main/docs/images/architecture.svg" alt="Layer One React and Electron architecture connected to Chromium, CDP, OS simulations and local SQL" loading="lazy"></a></div>
+<div class="architecture-links"><a href="https://github.com/pb1803/layer-one/blob/main/docs/ARCHITECTURE.md">Architecture deep dive ↗</a><a href="https://github.com/pb1803/layer-one/blob/main/docs/USER_GUIDE.md">First-time guide ↗</a><a href="https://github.com/pb1803/layer-one/actions/workflows/ci.yml">Automated checks ↗</a></div></section>
+<section class="section faq" id="faq"><div class="section-header"><span class="kicker">GOOD TO KNOW</span><h2>Built with clarity, not inflated claims.</h2></div>
+<div class="faq-grid"><article><h3>Can I run the browser on this website?</h3><p>No. Layer One is a Windows desktop executable using Electron/Chromium. This site is a product showcase, not the browser itself.</p></article><article><h3>Did you build a new Chromium engine?</h3><p>No. Chromium renders websites; project code implements its UI, network tools, SQL lab, original OS algorithms and workspace.</p></article><article><h3>Is it a full Brave replacement?</h3><p>No. The optional tracker filter uses a small local domain list. This alpha is not security audited and does not offer complete Brave Shields, extensions or DRM compatibility.</p></article><article><h3>Is it faster than Chrome?</h3><p>No performance-parity claim. Earlier Windows tests found slow loading on some complex sites, and the performance inspector helps diagnose that gap.</p></article></div></section>
+<section class="finalcta"><span class="kicker">READY TO EXPLORE?</span><h2>A browser with<br>a second layer.</h2><p>Download the Windows alpha, or inspect the original implementation and tests.</p><div class="hero-actions"><a class="button primary" href="https://github.com/pb1803/layer-one/releases/latest">Download Layer One ↗</a><a class="button ghost" href="https://github.com/pb1803/layer-one">View source on GitHub →</a></div></section>
+</main>
+<footer><a href="#top" class="brand"><span class="brand-mark">L<span>1</span></span><span>Layer One</span></a><span>Made for engineers. MIT license.</span><div><a href="https://github.com/pb1803/layer-one/blob/main/docs/TESTING.md">Testing</a><a href="https://github.com/pb1803/layer-one/blob/main/docs/SECURITY.md">Security</a><a href="https://github.com/pb1803/layer-one/releases">Releases</a></div></footer>
+</body></html>
