@@ -1,6 +1,9 @@
 name: Verify Layer One
 permissions:
   contents: write
+concurrency:
+  group: verify-layer-one-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 on:
   push:
     branches: [main]
@@ -33,28 +36,19 @@ jobs:
           path: docs/images/*.png
           if-no-files-found: warn
           retention-days: 30
-      - name: Commit authentic desktop UI preview images
+      - name: Record reproducible dependency lockfile (once)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          if [ -f docs/images/start-page.png ] && [ -f docs/images/request-inspector.png ]; then
+          if [ -f package-lock.json ] && ! git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs/images/start-page.png docs/images/request-inspector.png package-lock.json
-            if ! git diff --cached --quiet; then
-              git commit -m "chore(ci): pin npm lockfile and refresh desktop captures [skip ci]"
-              for attempt in 1 2 3 4; do
-                git fetch origin main
-                git rebase origin/main
-                if git push origin HEAD:main; then
-                  echo "Published real Electron desktop previews"
-                  break
-                fi
-                if [ "$attempt" = "4" ]; then
-                  echo "Unable to push screenshots after four retries"
-                  exit 1
-                fi
-              done
+            git add package-lock.json
+            git commit -m "chore(deps): commit resolved npm lockfile [skip ci]"
+            git fetch origin main
+            if git show origin/main:package-lock.json >/dev/null 2>&1; then
+              echo "Lockfile already added by a concurrent run"
+            else
+              git rebase origin/main
+              git push origin HEAD:main
             fi
-          else
-            echo "Screenshot capture unavailable: see workflow artifact and docs."
           fi
