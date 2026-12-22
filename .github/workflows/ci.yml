@@ -39,9 +39,9 @@ jobs:
           if [ -f docs/images/start-page.png ] && [ -f docs/images/request-inspector.png ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs/images/start-page.png docs/images/request-inspector.png
+            git add docs/images/start-page.png docs/images/request-inspector.png package-lock.json
             if ! git diff --cached --quiet; then
-              git commit -m "docs(images): refresh real Electron desktop captures [skip ci]"
+              git commit -m "chore(ci): pin npm lockfile and refresh desktop captures [skip ci]"
               for attempt in 1 2 3 4; do
                 git fetch origin main
                 git rebase origin/main
