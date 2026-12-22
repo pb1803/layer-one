@@ -40,7 +40,19 @@ Browser DevTools, CPU-scheduling visualizers and SQL query-plan utilities usuall
 
 ### Interface & screenshots
 
-The app uses a browsing-first design with an optional engineering rail, a quick-command palette, readable panels, skeleton loading states, and contextual first-use guides. Real desktop screenshots from the automated Electron test are stored in [docs/images](docs/images), when supported by the CI renderer. The example smoke-test website contains synthetic content; no login or private account is required to generate previews.
+The app uses a browsing-first design with an optional engineering rail, quick-command palette, readable panels, skeleton loading states, and contextual first-use guides.
+
+<table>
+<tr>
+  <td width="50%"><a href="docs/images/start-page.png"><img src="docs/images/start-page.png" alt="Actual Electron desktop: browser start page and engineer workspace" width="100%"></a></td>
+  <td width="50%"><a href="docs/images/request-inspector.png"><img src="docs/images/request-inspector.png" alt="Actual Electron desktop: Network X-Ray request details drawer" width="100%"></a></td>
+</tr>
+<tr><td align="center"><b>Browser start page</b></td><td align="center"><b>Request inspection drawer</b></td></tr>
+</table>
+
+<sub>Authentic screenshots captured by the Linux/Xvfb Electron smoke test (the request example uses a local test page, not a live external site). No personal accounts or fabricated benchmark results.</sub>
+
+### Architecture at a glance
 
 <p align="center"><img src="docs/images/architecture.svg" alt="Layer One system architecture" width="100%"></p>
 
