@@ -2,6 +2,9 @@
 
 **Windows x64 prerelease / resume and demo edition**
 
+**Portfolio showcase:** https://layer-one-showcase.vercel.app  
+**Source repository:** https://github.com/pb1803/layer-one
+
 Layer One uses Chromium for real desktop browsing and adds original Computer Science exploration features.
 
 ### Highlights
@@ -14,7 +17,8 @@ Layer One uses Chromium for real desktop browsing and adds original Computer Sci
 - SQL Lab: isolated sample SQLite/WASM data, read-only SELECT, query plans, indexed benchmark, worker timeout.
 - Engineering Workspace: local snapshot reports and Markdown export.
 - Help & Tour, first-time guided checklists, optional limited per-site tracker filter.
-- GitHub Actions unit/build/Electron smoke tests and unsigned Windows NSIS/portable executables.
+- GitHub Actions unit/build/Electron smoke tests, a reproducible npm lockfile and unsigned Windows NSIS/portable executables with a custom original Layer One application icon.
+- Genuine app screenshots, detailed architecture, a three-minute interview demo and a public static project showcase.
 
 ### Installation
 

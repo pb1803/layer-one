@@ -115,6 +115,8 @@ The binaries are written to `release/`. See [release instructions](docs/RELEASIN
 
 A short rehearsed walkthrough is in **[docs/DEMO.md](docs/DEMO.md)**. Detailed definitions and step-by-step tests live in **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
 
+**Adding Layer One to a resume?** Use the grounded three-bullet entry and interview talking points in **[docs/RESUME.md](docs/RESUME.md)**.
+
 ## Engineering architecture
 
 **Desktop shell:** Electron main process manages `BrowserWindow` and separate sandboxed `WebContentsView` pages. The React/TypeScript UI talks to the main process through a restrictive preload/IPC bridge; it never hosts arbitrary remote content in the privileged browser chrome.
