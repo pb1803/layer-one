@@ -1,4 +1,6 @@
 name: Verify Layer One
+permissions:
+  contents: write
 on:
   push:
     branches: [main]
@@ -14,14 +16,34 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Install X11 capture utility
+        if: github.ref == 'refs/heads/main'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick
       - name: Native Chromium desktop smoke test (Xvfb)
         env:
-          LAYER_ONE_SMOKE_SCREENSHOT_PATH: ci-artifacts/newtab.png
-        run: xvfb-run -a npm run smoke:desktop
+          LAYER_ONE_SMOKE_SCREENSHOT_PATH: docs/images/start-page.png
+          LAYER_ONE_SMOKE_NETWORK_SCREENSHOT_PATH: docs/images/request-inspector.png
+        run: xvfb-run -a --server-args="-screen 0 1600x1000x24" npm run smoke:desktop
       - name: Upload visual regression reference
         uses: actions/upload-artifact@v4
         with:
           name: layer-one-ui-preview
-          path: ci-artifacts/newtab.png
+          path: docs/images/*.png
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
+      - name: Commit authentic desktop UI preview images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -f docs/images/start-page.png ] && [ -f docs/images/request-inspector.png ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/images/start-page.png docs/images/request-inspector.png
+            if ! git diff --cached --quiet; then
+              git commit -m "docs(images): refresh real Electron desktop captures [skip ci]"
+              git push
+            fi
+          else
+            echo "Screenshot capture unavailable: see workflow artifact and docs."
+          fi

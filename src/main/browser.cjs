@@ -718,6 +718,24 @@ app.whenReady().then(async () => {
     contents.on('will-attach-webview', event => event.preventDefault());
   });
   createWindow();
+async function captureSmokeScreenshot(destination){
+  if(!destination)return;
+  fs.mkdirSync(path.dirname(destination),{recursive:true});
+  // X11 screen capture works even when Electron's GPU screenshot API fails under Xvfb.
+  if(process.platform==='linux'&&process.env.DISPLAY){
+    try{
+      const bounds=windowRef.getBounds();
+      const geometry=String(bounds.width)+'x'+String(bounds.height)+'+'+String(bounds.x)+'+'+String(bounds.y);
+      require('node:child_process').execFileSync('import',['-window','root','-crop',geometry,'-quality','85',destination],{timeout:8000,stdio:'pipe'});
+      if(fs.existsSync(destination)&&fs.statSync(destination).size>5000)return;
+    }catch(error){console.warn('X11_PREVIEW_UNAVAILABLE:',String(error?.message||error));}
+  }
+  try{
+    const capture=await windowRef.webContents.capturePage();
+    if(!capture.isEmpty())fs.writeFileSync(destination,capture.toPNG());
+  }catch(error){console.warn('VISUAL_CAPTURE_UNAVAILABLE:',String(error?.message||error));}
+}
+
   if (process.env.LAYER_ONE_SMOKE_URL) {
     try {
       if(windowRef.webContents.isLoadingMainFrame()){
@@ -726,15 +744,7 @@ app.whenReady().then(async () => {
       await new Promise(resolve=>setTimeout(resolve,450));
       const newtabReady=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.newtab-layout') && document.querySelector('.browser-rail'))");
       if(!newtabReady)throw Error('New tab UI or engineering rail did not render');
-      if(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH){
-        fs.mkdirSync(path.dirname(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH),{recursive:true});
-        try{
-          const screenshot=await windowRef.webContents.capturePage();
-          if(!screenshot.isEmpty())fs.writeFileSync(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH,screenshot.toPNG());
-        }catch(error){
-          console.warn('VISUAL_CAPTURE_UNAVAILABLE:',String(error?.message||error));
-        }
-      }
+      await captureSmokeScreenshot(process.env.LAYER_ONE_SMOKE_SCREENSHOT_PATH);
       const tab=currentTab();
       await navigate(tab,process.env.LAYER_ONE_SMOKE_URL);
       // Ordinary navigation is nonblocking: wait for commit in this test only.
@@ -783,6 +793,7 @@ app.whenReady().then(async () => {
       await new Promise(resolve=>setTimeout(resolve,150));
       const drawerVisible=await windowRef.webContents.executeJavaScript("Boolean(document.querySelector('.request-drawer') && document.querySelector('.request-drawer-tabs'))");
       if(!drawerVisible)throw Error('Clicking request did not reveal details drawer');
+      await captureSmokeScreenshot(process.env.LAYER_ONE_SMOKE_NETWORK_SCREENSHOT_PATH);
       setPanel('network');
 
       setPanel('experiments');
