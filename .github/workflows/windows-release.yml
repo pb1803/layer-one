@@ -7,6 +7,8 @@ on:
     paths:
       - 'src/**'
       - 'package.json'
+      - 'package-lock.json'
+      - 'docs/RELEASE_NOTES.md'
       - 'electron-builder.yml'
       - 'index.html'
       - 'vite.config.ts'
@@ -28,7 +30,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Test and compile
         run: npm run check
       - name: Build unsigned Windows installer and portable EXE
