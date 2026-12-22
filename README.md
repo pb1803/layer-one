@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="https://github.com/pb1803/layer-one/releases/latest"><b>Download Windows build</b></a> ·
+  <a href="https://layer-one-showcase.vercel.app"><b>Live project showcase</b></a> ·
   <a href="https://github.com/pb1803/layer-one/actions/workflows/windows-release.yml">CI build artifacts</a> ·
   <a href="docs/USER_GUIDE.md">First-time user guide</a> ·
   <a href="docs/DEMO.md">3-minute demo</a> ·
@@ -67,7 +68,7 @@ The app uses a browsing-first design with an optional engineering rail, quick-co
 
 The desktop binaries are built by GitHub Actions. The release workflow publishes versioned executables and SHA-256 checksums. Builds are currently **unsigned**; validate the download source and checksums, and do not disregard unexpected security warnings. If a release asset is unavailable, download the most recent successful artifact from [Windows Installer workflow](https://github.com/pb1803/layer-one/actions/workflows/windows-release.yml) (GitHub login may be required; artifacts expire).
 
-**No cloud server, API key, database account or web hosting is required** for the desktop application. This is an Electron program, **not** a browser that runs inside a Vercel web page.
+**No cloud server, API key, database account or web hosting is required** for the desktop application. This is an Electron program, **not** a browser that runs inside a Vercel web page. The public [project showcase](https://layer-one-showcase.vercel.app) is an informational static website; it presents actual desktop screenshots, documentation and release links but does not run the native browser. Its source lives in [showcase/](showcase/).
 
 ### Run from source
 
