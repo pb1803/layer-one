@@ -1,0 +1,27 @@
+# Layer One v1.0.0-alpha.4 — desktop engineering browser
+
+**Windows x64 prerelease / resume and demo edition**
+
+Layer One uses Chromium for real desktop browsing and adds original Computer Science exploration features.
+
+### Highlights
+
+- Browser tabs, address/search, history, bookmarks, downloads, shortcuts, command palette, light/dark UI.
+- Network X-Ray: per-tab CDP requests, status/type/time/bytes, filters, CORS explanations, immediate request-detail drawer with safe headers.
+- Page Performance: navigation time, TTFB, first paint, DOM ready and load event.
+- Network Lab: cache and simulated-network A/B reloads with cleanup/reset.
+- OS Explorer: actual Electron process metrics, custom CPU scheduling and page replacement simulators.
+- SQL Lab: isolated sample SQLite/WASM data, read-only SELECT, query plans, indexed benchmark, worker timeout.
+- Engineering Workspace: local snapshot reports and Markdown export.
+- Help & Tour, first-time guided checklists, optional limited per-site tracker filter.
+- GitHub Actions unit/build/Electron smoke tests and unsigned Windows NSIS/portable executables.
+
+### Installation
+
+Choose the **Portable x64 EXE** for no formal installation, or the **Setup x64 EXE** for NSIS. The attached `SHA256SUMS.txt` provides SHA-256 hashes for both.
+
+### Important limits
+
+This is an unsigned educational alpha, not a security-audited daily browser. Earlier user tests observed slow loading on some complex websites compared with Chrome. Browser extensions, password sync, DRM, full Brave Shields/ad blocking and fingerprinting prevention are not supported. Avoid sensitive browsing until thoroughly verified.
+
+[README](https://github.com/pb1803/layer-one#readme) · [Guide](https://github.com/pb1803/layer-one/blob/main/docs/USER_GUIDE.md) · [Test matrix](https://github.com/pb1803/layer-one/blob/main/docs/TESTING.md)
