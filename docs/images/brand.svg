@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="410" viewBox="0 0 1480 410" role="img" aria-label="Layer One, the browser that makes computer science visible">
+<defs>
+ <linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#1f58be"/><stop offset="1" stop-color="#75a2ff"/></linearGradient>
+ <radialGradient id="bg" cx="0.2" cy="0.1" r="1"><stop stop-color="#eff5ff"/><stop offset="1" stop-color="#f9faff"/></radialGradient>
+ <filter id="shadow"><feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#4d79b8" flood-opacity=".13"/></filter>
+</defs>
+<rect width="1480" height="410" rx="28" fill="url(#bg)"/>
+<circle cx="1286" cy="78" r="190" fill="#dce9ff" opacity=".4"/><circle cx="1396" cy="360" r="220" fill="#e6efff" opacity=".5"/>
+<g transform="translate(96 92)" filter="url(#shadow)"><rect width="192" height="192" rx="48" fill="url(#g)"/><path d="M53 44 V143 H126" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="19"/><path d="M115 110 L146 88 V149" fill="none" stroke="#d3e6ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="14"/></g>
+<text x="330" y="177" font-size="80" font-weight="800" letter-spacing="-4" font-family="Arial, Helvetica, sans-serif" fill="#202f4a">Layer One</text>
+<text x="336" y="225" font-size="27" font-weight="500" font-family="Arial, Helvetica, sans-serif" fill="#4c6788">A browser that makes computer science visible.</text>
+<g transform="translate(336 270)" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="650">
+ <rect width="184" height="43" rx="13" fill="#e2edff"/><text x="20" y="28" fill="#285fc4">NETWORK X-RAY</text>
+ <rect x="197" width="168" height="43" rx="13" fill="#e9effc"/><text x="221" y="28" fill="#365985">OS EXPLORER</text>
+ <rect x="379" width="166" height="43" rx="13" fill="#e7efff"/><text x="402" y="28" fill="#285fc4">SQL LAB</text>
+</g>
+<g opacity=".85" stroke="#99baf0" fill="none" stroke-width="3">
+ <path d="M1100 124 H1314 V192"/><path d="M1168 250 H1383 V321"/><path d="M1018 312 H1210 V240"/>
+</g>
+<g fill="#407bd7"><circle cx="1100" cy="124" r="6"/><circle cx="1314" cy="192" r="6"/><circle cx="1168" cy="250" r="6"/><circle cx="1383" cy="321" r="6"/><circle cx="1018" cy="312" r="6"/><circle cx="1210" cy="240" r="6"/></g>
+</svg>
