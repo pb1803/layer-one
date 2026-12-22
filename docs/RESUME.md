@@ -3,7 +3,7 @@
 **Project title:** Layer One — Chromium-Based Engineering Browser  
 **Repository:** https://github.com/pb1803/layer-one  
 **Public showcase:** https://layer-one-showcase.vercel.app  
-**Windows downloads:** https://github.com/pb1803/layer-one/releases/latest
+**Windows downloads:** https://github.com/pb1803/layer-one/releases
 
 ## Resume entry (3 bullets)
 

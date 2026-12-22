@@ -1,6 +1,6 @@
 # Layer One — 3-minute resume/interview demo
 
-**Preparation:** Install the current Windows portable build from [Releases](https://github.com/pb1803/layer-one/releases/latest), open tabs for Wikipedia and IMDb, and save one SQL/Network Lab report in Workspace. Avoid authenticated accounts and live DRM content.
+**Preparation:** Install the current Windows portable build from [Releases](https://github.com/pb1803/layer-one/releases), open tabs for Wikipedia and IMDb, and save one SQL/Network Lab report in Workspace. Avoid authenticated accounts and live DRM content.
 
 | Time | Demo step | What to say |
 |---|---|---|

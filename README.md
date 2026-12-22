@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pb1803/layer-one/releases/latest"><b>Download Windows build</b></a> ·
+  <a href="https://github.com/pb1803/layer-one/releases"><b>Download Windows build</b></a> ·
   <a href="https://layer-one-showcase.vercel.app"><b>Live project showcase</b></a> ·
   <a href="https://github.com/pb1803/layer-one/actions/workflows/windows-release.yml">CI build artifacts</a> ·
   <a href="docs/USER_GUIDE.md">First-time user guide</a> ·
@@ -61,7 +61,7 @@ The app uses a browsing-first design with an optional engineering rail, quick-co
 
 **Windows 10/11, x64**
 
-1. Open [GitHub Releases](https://github.com/pb1803/layer-one/releases/latest).
+1. Open [GitHub Releases](https://github.com/pb1803/layer-one/releases).
 2. Choose **Portable EXE** (no installer) or **Setup EXE** (NSIS installer).
 3. Launch Layer One, open a website, and select a tool in the left rail.
 4. Use **Help & Tour** (question-mark icon) for a guided walkthrough.
