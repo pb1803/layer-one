@@ -51,10 +51,21 @@ jobs:
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
-      - name: Publish GitHub release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish versioned pre-release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" release/*.exe --title "Layer One ${{ github.ref_name }}" --notes "Unsigned Windows alpha release. Review the repository and verify the package before installing." --verify-tag
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne $tag) {
+            throw "Tagged version does not match package.json: $tag"
+          }
+          gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; bump the package version for a new release" }
+          $assets = @(Get-ChildItem release -Filter *.exe | ForEach-Object { $_.FullName })
+          $assets += (Resolve-Path release/SHA256SUMS.txt).Path
+          if ($assets.Count -lt 3) { throw "Missing Windows installers or checksums" }
+          gh release create $tag @assets --target $env:GITHUB_SHA --title "Layer One $tag" --notes-file docs/RELEASE_NOTES.md --prerelease
+          if ($LASTEXITCODE -ne 0) { throw "GitHub Release publishing failed" }
