@@ -44,3 +44,14 @@ test('request metadata excludes cookies and authentication secrets',()=>{
  const [item]=cap.list();
  assert.deepEqual(item.requestHeaders,{'content-type':'application/json'});
 });
+
+test('redirect counter survives repeated requestWillBeSent for the same CDP ID',()=>{
+ const cap=createCapture();
+ cap.ingest('Network.requestWillBeSent',{requestId:'same',timestamp:1,request:{url:'http://example.com/a',method:'GET'}});
+ cap.ingest('Network.requestWillBeSent',{requestId:'same',timestamp:2,redirectResponse:{status:301},request:{url:'https://example.com/b',method:'GET'}});
+ cap.ingest('Network.requestWillBeSent',{requestId:'same',timestamp:3,redirectResponse:{status:302},request:{url:'https://example.com/c',method:'GET'}});
+ const [item]=cap.list();
+ assert.equal(item.redirectCount,2);
+ assert.equal(item.url,'https://example.com/c');
+ assert.equal(cap.size(),1);
+});

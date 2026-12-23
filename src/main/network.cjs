@@ -39,14 +39,15 @@ function createCapture(limit = MAX_EVENTS) {
     if (!params || typeof params.requestId !== 'string') return false;
     const id = params.requestId;
     if (method === 'Network.requestWillBeSent') {
-      if (params.redirectResponse && requests.has(id)) {
-        requests.get(id).redirectCount += 1;
-      }
+      // CDP reuses the same requestId across redirects: retain the count
+      // when replacing the request summary for the redirected destination.
+      const previous=requests.get(id);
+      const redirectCount=(previous?.redirectCount||0)+(params.redirectResponse?1:0);
       requests.set(id, {
         id, url: displayUrl(params.request?.url), method: String(params.request?.method || 'GET'),
         type: params.type || 'Other', status: null, mimeType: '', protocol: '',
         fromDiskCache: false, fromServiceWorker: false, size: 0, durationMs: null,
-        startedAt: Number(params.timestamp) || 0, state: 'pending', headers: {}, requestHeaders: publicRequestHeaders(params.request?.headers), redirectCount: 0
+        startedAt: Number(params.timestamp) || 0, state: 'pending', headers: {}, requestHeaders: publicRequestHeaders(params.request?.headers), redirectCount
       });
       while (requests.size > limit) requests.delete(requests.keys().next().value);
       return true;
