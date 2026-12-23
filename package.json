@@ -12,7 +12,8 @@
     "smoke:desktop": "node scripts/electron-smoke.cjs",
     "dist:win": "npm run icon && electron-builder --win nsis portable --x64 --publish never",
     "dist:dir": "electron-builder --dir --publish never",
-    "icon": "node scripts/generate-icons.cjs"
+    "icon": "node scripts/generate-icons.cjs",
+    "eval": "node evals/run.cjs --out evals/results/latest.json"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

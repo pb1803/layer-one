@@ -19,6 +19,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Controlled OS and SQLite evaluations
+        run: npm run eval
+      - name: Upload measured raw results and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: layer-one-evaluation
+          path: |
+            evals/results/latest.json
+            evals/results/latest.md
+          if-no-files-found: error
+          retention-days: 90
       - name: Install X11 capture utility
         if: github.ref == 'refs/heads/main'
         run: |
