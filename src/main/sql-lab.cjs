@@ -37,8 +37,9 @@ async function createSqlLab(){
    function measure(db){
     const samples=[];let count=0;
     for(let i=0;i<9;i++){const start=performance.now();const stmt=db.prepare(query);try{stmt.step();count=stmt.get()[0];}finally{stmt.free();}samples.push(performance.now()-start);}
-    const sorted=samples.slice(1).sort((x,y)=>x-y);
-    return {medianMs:Number(((sorted[3]+sorted[4])/2).toFixed(3)),count,plan:db.exec('EXPLAIN QUERY PLAN '+query)[0].values.map(row=>row.map(String))};
+    const timedSamplesMs=samples.slice(1).map(ms=>Number(ms.toFixed(6)));
+    const sorted=timedSamplesMs.slice().sort((x,y)=>x-y);
+    return {medianMs:Number(((sorted[3]+sorted[4])/2).toFixed(3)),timedSamplesMs,count,plan:db.exec('EXPLAIN QUERY PLAN '+query)[0].values.map(row=>row.map(String))};
    }
    const before=measure(a),after=measure(b);
    return {query,rows:12000,before,after,ratio:after.medianMs>0?Number((before.medianMs/after.medianMs).toFixed(2)):null,
