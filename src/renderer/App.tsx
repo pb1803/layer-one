@@ -377,7 +377,7 @@ export default function App() {
        </div>)}
       </div>
       <IconAction className="add-tab" label="New tab · Ctrl T" onClick={()=>run('new-tab')}><Plus size={18}/></IconAction>
-      <div className="chrome-right"><span className="release-pill">ALPHA 4</span>
+      <div className="chrome-right"><span className="release-pill">ALPHA 5</span>
        <IconAction label="Quick commands · Ctrl K" onClick={()=>setPaletteOpen(true)}><Command size={18}/></IconAction>
       </div>
      </div>

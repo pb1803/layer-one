@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.0-alpha.5 — Verified engineering evaluation and reliability
+
+- Fixed Network X-Ray's redirect-chain counter when CDP reuses a request ID across redirects, with an explicit regression test.
+- Expanded cross-seed correctness testing: independent FCFS and FIFO references, 50 seed workloads and scheduler/page invariants.
+- Added `npm run eval`: deterministic 24-case OS algorithm benchmark and three repeated SQLite index-vs-no-index trials with raw measurements.
+- Updated SQLite benchmark to return all eight timed samples per condition rather than summary values only.
+- CI now publishes a raw JSON + Markdown evaluation artifact and preserves exact timing methodology and machine metadata.
+- **Verified** 68 automated tests passed, production build passed, native Linux Electron smoke passed (GitHub Actions run 51303663638).
+- Added [verified evaluation report](evals/VERIFIED_RESULTS.md), a source audit checklist, clearer limitations and evidence-backed resume bullets.
+- Public portfolio showcase and architecture/screenshot assets remain available.
+
+**Benchmark caveat:** SQLite observations are synthetic 12,000-row SQL.js microbenchmarks, not Chrome/Brave load-time or production throughput measurements. Earlier Windows performance issues on some sites still need manual investigation.
+
+
 ## 1.0.0-alpha.4 — Learnability and browser comfort
 
 - Fixed the invisible Network X-Ray request details: clicking a row opens an on-screen drawer with Back, Overview, Request/Response headers (safe subset), and Timing.
