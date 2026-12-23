@@ -39,6 +39,30 @@ Browser DevTools, CPU-scheduling visualizers and SQL query-plan utilities usuall
 | Light/dark theme, private local profile | Cache and throttled-network A/B experiments | SQLite SELECT, EXPLAIN and index benchmarking |
 | Per-site **basic** tracker filter | Page timing: TTFB, first paint, DOM ready | Save experiments as Markdown reports |
 
+## Verified engineering evaluations
+
+The [23 December 2026 CI evaluation](evals/VERIFIED_RESULTS.md) ran **68 automated tests (68 passed, 0 failed)**, a production TypeScript/Vite build, and an actual Chromium/Electron smoke test on Linux/Xvfb. A reproducible benchmark script evaluated **24 OS algorithm/workload cases** and **three independent SQL trials** using deterministic synthetic data.
+
+For the salary-range query on two identically seeded 12,000-row SQLite/WASM databases, the measured median execution times were:
+
+| Trial | No index (median) | Salary index (median) |
+|---:|---:|---:|
+| 1 | 1.189 ms | 0.063 ms |
+| 2 | 0.758 ms | 0.061 ms |
+| 3 | 0.749 ms | 0.052 ms |
+
+These values are real [GitHub Actions measurements](https://github.com/pb1803/layer-one/actions/runs/51303663638), **not universal performance improvement claims**. The local synthetic data, tiny query timings, fixed test order, JIT/cache effects and runner variability limit generalization. This evaluation does **not** measure browser loading speed or Windows website compatibility.
+
+**Reproduce the evaluation:**
+
+```bash
+npm ci
+npm run check
+npm run eval
+```
+
+The suite uses seed `20261223`, 80 timing repetitions per OS case, independent FCFS/FIFO reference implementations, invariants for all OS algorithms, and raw SQLite timings with query plans. Read [methodology](evals/README.md), [verified summary](evals/VERIFIED_RESULTS.md), or download the [raw JSON + Markdown results](https://github.com/pb1803/layer-one/actions/runs/51303663638/artifacts/17649257850) (CI artifact retention: 90 days).
+
 ### Interface & screenshots
 
 The app uses a browsing-first design with an optional engineering rail, quick-command palette, readable panels, skeleton loading states, and contextual first-use guides.

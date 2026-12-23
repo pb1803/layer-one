@@ -11,9 +11,9 @@
 
 - Developed a Chromium-powered desktop browser with multi-tab navigation, persistent bookmarks/history, a command palette, sandboxed website views and a restricted Electron IPC bridge.
 - Engineered a **Chrome DevTools Protocol–based Network X-Ray** with per-request HTTP diagnostics, CORS explanations, timing insights and two-pass cache/throttling experiments; added local Markdown reporting.
-- Implemented **5 CPU scheduling algorithms and 3 page-replacement algorithms**, live Chromium process telemetry, and a worker-isolated SQL laboratory with SQLite query plans/index benchmarks; automated tests and Windows desktop packaging with GitHub Actions.
+- Implemented **5 CPU schedulers and 3 page-replacement algorithms** plus an isolated SQL/WASM query lab; verified **68 automated tests**, a native Electron smoke test, and three indexed-vs-unindexed SQL benchmark trials in GitHub Actions.
 
-**If space is tight:** Keep the first two bullets plus a shortened third. Don't claim an original Chromium renderer, a full Brave-style privacy engine, production security compliance or verified performance parity.
+**Evidence:** [Verified results](../evals/VERIFIED_RESULTS.md) · [Raw CI report](https://github.com/pb1803/layer-one/actions/runs/51303663638/artifacts/17649257850). All timings are synthetic local measurements, not Chrome-level browser speedups.\n\n**If space is tight:** Keep the first two bullets plus a shortened third. Don't claim an original Chromium renderer, a full Brave-style privacy engine, production security compliance or verified performance parity.
 
 ## 30-second pitch
 

@@ -27,19 +27,19 @@ This is an audit of the existing project, **not a new implementation**. "Impleme
 - [x] **Expanded algorithm correctness:** Independent FCFS/FIFO references and multi-seed property checks, rather than relying only on a handful of handpicked examples.
 - [x] **Reproducible evaluation scripts:** `evals/run.cjs` writes raw JSON and Markdown with workload seed, hardware/Node details, repetitions, median/p95 and limitations. CI uploads raw evidence.
 
-## C. Remaining validation gaps (not hidden)
+## C. Evaluation verification (run 51303663638)\n\n- [x] 68 automated tests passed, 0 failed.\n- [x] TypeScript/Vite production build passed.\n- [x] Native Linux/Xvfb Electron smoke passed.\n- [x] 24 deterministic OS benchmark cases and 3 independent SQLite indexed/unindexed trials completed; full raw data available in [CI artifact](https://github.com/pb1803/layer-one/actions/runs/51303663638/artifacts/17649257850).\n- [x] Results and limitations documented in [evals/VERIFIED_RESULTS.md](../evals/VERIFIED_RESULTS.md).\n\n## D. Remaining validation gaps (not hidden)
 
 - [ ] Manual Windows website/DPI/navigation/installer checks on varied hardware. An earlier user test showed substantial latency on complex sites compared with Chrome.
 - [ ] Controlled Layer One vs Chrome navigation comparison on the **same Windows machine** with matched network/cache conditions. No browser-speed parity or improvement claim is justified.
 - [ ] Full security review, signed executables and compatibility with camera, media/DRM, extensions, SSO and password sync. Not part of the intended educational MVP.
 - [ ] Long-duration many-tab resource/leak testing and accessibility checks with real assistive technologies.
 
-## D. Scope deliberately postponed
+## E. Scope deliberately postponed
 
 - Password vault/sync, Chrome extension compatibility, full Brave Shields/ad blocking, anti-fingerprinting, custom HTML engine, full Chromium DevTools replacement, GPU-specific acceleration and cloud sync.
 - These are not needed to demonstrate the completed computer-network, operating-system and database learning workflows.
 
-## E. Quality gates and reproduction
+## F. Quality gates and reproduction
 
 ```bash
 npm ci
@@ -53,6 +53,6 @@ npm run dist:win
 
 See [TESTING.md](TESTING.md) for manual acceptance and [../evals/README.md](../evals/README.md) for exact benchmark methods and limitations. Automated evaluation runs are accessible under the latest [Verify Layer One workflow](https://github.com/pb1803/layer-one/actions/workflows/ci.yml) as `layer-one-evaluation` artifacts.
 
-## F. Audit conclusion
+## G. Audit conclusion
 
 The project has a coherent end-to-end **browse → inspect → run lab → save/export** workflow and is suitable for interview demonstration as an educational alpha. Its production-grade browser security, speed parity, site compatibility and signing remain unverified; those are documented rather than represented as complete.

@@ -1,4 +1,4 @@
-# Layer One v1.0.0-alpha.4 — desktop engineering browser
+# Layer One v1.0.0-alpha.5 — desktop engineering browser
 
 **Windows x64 prerelease / resume and demo edition**
 
@@ -17,7 +17,7 @@ Layer One uses Chromium for real desktop browsing and adds original Computer Sci
 - SQL Lab: isolated sample SQLite/WASM data, read-only SELECT, query plans, indexed benchmark, worker timeout.
 - Engineering Workspace: local snapshot reports and Markdown export.
 - Help & Tour, first-time guided checklists, optional limited per-site tracker filter.
-- GitHub Actions unit/build/Electron smoke tests, a reproducible npm lockfile and unsigned Windows NSIS/portable executables with a custom original Layer One application icon.
+- GitHub Actions unit/build/Electron smoke tests, a reproducible npm lockfile and unsigned Windows NSIS/portable executables with a custom original Layer One application icon.\n- Reproducible OS + SQL benchmarks with a fixed seed, 24 OS cases, 3 SQL trials and raw JSON/Markdown CI evidence.\n- Verified 68 passing automated tests and a corrected HTTP redirect-chain counter.
 - Genuine app screenshots, detailed architecture, a three-minute interview demo and a public static project showcase.
 
 ### Installation
