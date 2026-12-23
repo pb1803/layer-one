@@ -1,0 +1,58 @@
+# Layer One — Final MVP audit (23 December 2026)
+
+**Repository:** https://github.com/pb1803/layer-one  
+**Shipped Windows prerelease:** [v1.0.0-alpha.4](https://github.com/pb1803/layer-one/releases/tag/v1.0.0-alpha.4)  
+**Public static showcase:** https://layer-one-showcase.vercel.app  
+**Status:** Functional educational desktop alpha. Original real-world Windows performance concerns remain open.
+
+This is an audit of the existing project, **not a new implementation**. "Implemented" describes source code; "verified" means a specific automated test was run. Desktop smoke checks run on Linux/Xvfb; Windows builds are compiled/packaged but real website compatibility on Windows is still manual.
+
+## A. Implemented and previously verified by CI
+
+- [x] Electron + Chromium remote web views, React/TypeScript renderer, browser navigation, keyboard controls.
+- [x] Local SQLite/WASM profile for bookmarks, history, session, downloads, saved experiments/reports.
+- [x] Network X-Ray per-tab CDP request collector and clickable request-details drawer. Safe header subset, URL query redaction and bounded capture.
+- [x] Performance navigation milestones and cache/throttling network experiments using controlled reloads with reset logic.
+- [x] Actual Electron process telemetry and handwritten five CPU scheduling / three page replacement simulations.
+- [x] Separate SQL.js demo database with 12,000 deterministic rows, SELECT/read-only gate, query plans and indexed comparisons; worker-based execution timeout.
+- [x] Local report save/read/export, contextual Help & Tour, optional limited per-site tracker filter.
+- [x] Unit/TypeScript/Vite checks and native Linux Electron desktop smoke suite.
+- [x] Windows NSIS and portable x64 executables and SHA-256 checksum artifacts (alpha.4 release).
+- [x] Genuine desktop smoke screenshots, accurate architecture diagram, static public showcase, demonstration and resume documentation.
+
+## B. Defect found in finalization audit
+
+- [x] **Fixed redirect-chain counter:** CDP reuses request IDs across HTTP redirects; the previous implementation reset `redirectCount` when replacing the request entry. The fix preserves the count, with a specific regression test.
+- [x] **Improved SQL benchmark evidence:** The original index benchmark returned only rounded summary medians, preventing independent analysis. It now returns the eight timed samples per condition, without changing the query workload or the existing results UI.
+- [x] **Expanded algorithm correctness:** Independent FCFS/FIFO references and multi-seed property checks, rather than relying only on a handful of handpicked examples.
+- [x] **Reproducible evaluation scripts:** `evals/run.cjs` writes raw JSON and Markdown with workload seed, hardware/Node details, repetitions, median/p95 and limitations. CI uploads raw evidence.
+
+## C. Remaining validation gaps (not hidden)
+
+- [ ] Manual Windows website/DPI/navigation/installer checks on varied hardware. An earlier user test showed substantial latency on complex sites compared with Chrome.
+- [ ] Controlled Layer One vs Chrome navigation comparison on the **same Windows machine** with matched network/cache conditions. No browser-speed parity or improvement claim is justified.
+- [ ] Full security review, signed executables and compatibility with camera, media/DRM, extensions, SSO and password sync. Not part of the intended educational MVP.
+- [ ] Long-duration many-tab resource/leak testing and accessibility checks with real assistive technologies.
+
+## D. Scope deliberately postponed
+
+- Password vault/sync, Chrome extension compatibility, full Brave Shields/ad blocking, anti-fingerprinting, custom HTML engine, full Chromium DevTools replacement, GPU-specific acceleration and cloud sync.
+- These are not needed to demonstrate the completed computer-network, operating-system and database learning workflows.
+
+## E. Quality gates and reproduction
+
+```bash
+npm ci
+npm run check
+npm run eval
+# Native Linux GUI test under Xvfb:
+xvfb-run -a npm run smoke:desktop
+# Windows executable build:
+npm run dist:win
+```
+
+See [TESTING.md](TESTING.md) for manual acceptance and [../evals/README.md](../evals/README.md) for exact benchmark methods and limitations. Automated evaluation runs are accessible under the latest [Verify Layer One workflow](https://github.com/pb1803/layer-one/actions/workflows/ci.yml) as `layer-one-evaluation` artifacts.
+
+## F. Audit conclusion
+
+The project has a coherent end-to-end **browse → inspect → run lab → save/export** workflow and is suitable for interview demonstration as an educational alpha. Its production-grade browser security, speed parity, site compatibility and signing remain unverified; those are documented rather than represented as complete.
