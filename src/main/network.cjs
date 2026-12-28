@@ -47,7 +47,9 @@ function createCapture(limit = MAX_EVENTS) {
         id, url: displayUrl(params.request?.url), method: String(params.request?.method || 'GET'),
         type: params.type || 'Other', status: null, mimeType: '', protocol: '',
         fromDiskCache: false, fromServiceWorker: false, size: 0, durationMs: null,
-        startedAt: Number(params.timestamp) || 0, state: 'pending', headers: {}, requestHeaders: publicRequestHeaders(params.request?.headers), redirectCount
+        startedAt: Number(params.timestamp) || 0, state: 'pending', headers: {}, requestHeaders: publicRequestHeaders(params.request?.headers), redirectCount,
+        initiatorUrl: displayUrl(params.initiator?.url || params.initiator?.stack?.callFrames?.[0]?.url || ''),
+        initiatorRequestId: typeof params.initiator?.requestId==='string'?params.initiator.requestId:null
       });
       while (requests.size > limit) requests.delete(requests.keys().next().value);
       return true;

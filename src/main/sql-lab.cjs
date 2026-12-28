@@ -2,6 +2,7 @@
 const path=require('node:path');
 const {performance}=require('node:perf_hooks');
 const {lexSql,parseReadOnly}=require('./sql-parser.cjs');
+const {parseSelectAst,summarizeAst}=require('./sql-ast.cjs');
 const init=require('sql.js');
 let sqlPromise;
 function engine(){return sqlPromise??(sqlPromise=init({locateFile:f=>path.join(path.dirname(require.resolve('sql.js/dist/sql-wasm.js')),f)}));}
@@ -25,9 +26,11 @@ async function createSqlLab(){
   const start=performance.now();
   const isExplain=parsed.explain;
   const query=isExplain?parsed.sql.replace(/^EXPLAIN\s+QUERY\s+PLAN\s+/i,''):parsed.sql;
+  const ast=parseSelectAst(query);
+  const structure=summarizeAst(ast);
   const plan=result('EXPLAIN QUERY PLAN '+query).rows;
   const data=isExplain?{columns:['id','parent','notused','detail'],rows:plan,limited:false}:result(parsed.sql);
-  return {...data,plan,sql:parsed.sql,tokenCount:parsed.tokens.length,durationMs:Number((performance.now()-start).toFixed(3))};
+  return {...data,plan,sql:parsed.sql,tokenCount:parsed.tokens.length,ast:structure,durationMs:Number((performance.now()-start).toFixed(3))};
  }
  function benchmark(){
   const a=new SQL.Database(),b=new SQL.Database();
