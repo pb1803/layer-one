@@ -13,6 +13,9 @@ const {safeWebUrl,installSessionGuards,guardRemoteView}=require('./security.cjs'
 const {webContents}=require('electron');
 const {KNOWN_TRACKER_HOSTS,hostOf,shouldBlockTracker,normalizeRules}=require('./site-protection.cjs');
 const {createSqlRunner}=require('./sql-runner.cjs');
+const {runNativeExperiment,binary:nativeBinary}=require('./native-http.cjs');
+const {analyzeDependencies}=require('./dependency-graph.cjs');
+const {eligibleForSuspend,summarizeResources,IDLE_MS}=require('./tab-manager.cjs');
 const {validateReport,reportMarkdown}=require('./reports.cjs');
 const fs=require('node:fs');
 const {dialog}=require('electron');
@@ -42,6 +45,9 @@ let osMetrics = [];
 let osLabResult = null;
 let experiment = { status:'idle', mode:null, profile:null, message:null, error:null, result:null };
 let experimentRunning = false;
+let nativeState={status:'idle',result:null,error:null};
+let resourcePolicy={enabled:false,lastResult:null,suspendedCount:0};
+let resourceTimer=null;
 let sqlLab=null,sqlState={status:'ready',queryResult:null,benchmark:null,error:null};
 let workspaceSelection=null;
 
@@ -53,7 +59,7 @@ const allowedCommands = new Set([
   'sql-query', 'sql-benchmark', 'save-report', 'delete-report', 'export-report',
   'set-preferences', 'zoom', 'find', 'clear-browsing-data', 'duplicate-tab', 'toggle-mute', 'get-page-details',
   'reopen-closed-tab', 'export-bookmarks', 'import-bookmarks', 'capture-page', 'reorder-tab', 'toggle-panel-size',
-  'set-site-protection'
+  'set-site-protection','run-native-probe','suspend-background-tabs','set-tab-policy'
 ]);
 function safeId(value) { return Number.isSafeInteger(value) && value > 0 ? value : null; }
 function currentTab() { return tabs.find(t => t.id === activeId) || null; }
@@ -66,6 +72,7 @@ function tabSnapshot(tab) {
     canGoBack: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoBack()),
     canGoForward: Boolean(wc && !wc.isDestroyed() && wc.navigationHistory.canGoForward()),
     error: tab.error || null,
+    suspended:Boolean(tab.suspended),
     timing: tab.timing?.snapshot() || null
   };
 }
@@ -103,6 +110,11 @@ function snapshot() {
     bookmarks: store?.bookmarks() || [], history: store?.history() || [],
     downloads: store?.downloads() || [],
     network: panel === 'network' || panel === 'experiments' ? currentTab()?.capture.list() || [] : [],
+    networkGraph:panel==='network'?analyzeDependencies(currentTab()?.capture.list()||[]):null,
+    nativeState:panel==='experiments'?nativeState:{status:'idle',result:null,error:null},
+    nativeAvailable:Boolean(nativeBinary()),
+    resourcePolicy:{...resourcePolicy,suspendedCount:tabs.filter(x=>x.suspended).length},
+    tabResources:panel==='os'?summarizeResources(tabs,activeId):[],
     experiment, experimentHistory:panel==='experiments'?store?.experiments()||[]:[],
     osMetrics:panel === 'os' ? osMetrics : [],
     osLabResult:panel==='os'||panel==='workspace'?osLabResult:null,
@@ -180,6 +192,33 @@ function configureInspection() {
   };
   inspectionQueue=inspectionQueue.catch(()=>{}).then(task);
   return inspectionQueue;
+}
+async function suspendInactiveTabs(manual=false){
+ const now=Date.now();let suspended=0,skipped=0;
+ for(const tab of tabs){
+  if(tab.id===activeId||tab.suspended)continue;
+  const wc=tab.view?.webContents;
+  const candidate=eligibleForSuspend(tab,activeId,now,{
+    idleMs:manual?1000:IDLE_MS,
+    audioPlaying:Boolean(wc&&!wc.isDestroyed()&&!wc.isAudioMuted()&&wc.isCurrentlyAudible()),
+    hasDownload:currentDownload?.state==='progressing'||currentDownload?.state==='paused'
+  });
+  if(!candidate.ok){skipped++;continue;}
+  // Conservative guard: do not discard pages with edit controls or user entry.
+  let hasInputs=true;
+  try{hasInputs=await wc.executeJavaScript("Boolean(document.querySelector('input:not([type=hidden]),textarea,select,[contenteditable=true],form'))");}
+  catch{skipped++;continue;}
+  if(hasInputs){skipped++;continue;}
+  if(!tabs.includes(tab)||tab.id===activeId||tab.suspended||wc.isDestroyed()){skipped++;continue;}
+  if(tab.attached){windowRef.contentView.removeChildView(tab.view);tab.attached=false;}
+  wc.close();
+  tab.view=null;tab.suspended=true;tab.loading=false;
+  suspended++;
+ }
+ resourcePolicy={...resourcePolicy,lastResult:{at:now,suspended,skipped,mode:manual?'manual':'automatic'}};
+ if(suspended)saveSession();
+ layout();broadcast();
+ return resourcePolicy.lastResult;
 }
 function setPanel(value) {
   panel = panel === value ? null : value;
@@ -360,12 +399,13 @@ function createTab(url = null) {
     return null;
   }
   const tab = {
-    id: nextId++, title: 'New tab', url: START_PAGE,
+    id: nextId++, title: 'New tab', url: START_PAGE, suspended:false,lastActiveAt:Date.now(),
     loading: false, error: null, view: null, attached: false, capture: createCapture(),
     timing:createNavigationTimer(), experimentRunning:false
   };
   tabs.push(tab);
   activeId = tab.id;
+  tab.lastActiveAt=Date.now();
   layout();
   saveSession();
   void configureInspection();
@@ -374,8 +414,11 @@ function createTab(url = null) {
   return tab;
 }
 function activateTab(id) {
-  if (!tabs.some(tab => tab.id === id)) return;
+  const chosen=tabs.find(tab=>tab.id===id);
+  if (!chosen) return;
   activeId = id;
+  chosen.lastActiveAt=Date.now();
+  if(chosen.suspended){const url=chosen.url;chosen.suspended=false;void navigate(chosen,url);}
   layout();
   saveSession();
   void configureInspection();
@@ -600,6 +643,18 @@ async function dispatch(command, payload = {}) {
       await launchExperiment(payload.mode,payload.profile || 'fast3g');
       break;
     case 'clear-experiments':store.clearExperiments();break;
+    case 'run-native-probe':{
+      if(nativeState.status==='running')throw Error('C++ probe already running');
+      nativeState={status:'running',result:null,error:null};broadcast();
+      try{nativeState={status:'completed',result:await runNativeExperiment(),error:null};}
+      catch(error){nativeState={status:'error',result:null,error:String(error.message||error)};}
+      break;
+    }
+    case 'set-tab-policy':
+      if(typeof payload.enabled!=='boolean')throw Error('Policy enabled must be boolean');
+      resourcePolicy={...resourcePolicy,enabled:payload.enabled};break;
+    case 'suspend-background-tabs':
+      await suspendInactiveTabs(true);break;
     case 'sql-query':
       sqlState={...sqlState,status:'running',error:null};broadcast();
       try{
@@ -670,6 +725,7 @@ function createWindow() {
   windowRef.on('resize', layout);
   windowRef.on('close', () => { saveSession(); store?.flush(); });
   windowRef.on('closed', () => {
+    if(resourceTimer){clearInterval(resourceTimer);resourceTimer=null;}
     if (refreshTimer) clearTimeout(refreshTimer);
     if (osMetricsTimer) clearInterval(osMetricsTimer);
     osMetricsTimer=null;
@@ -718,6 +774,9 @@ app.whenReady().then(async () => {
     contents.on('will-attach-webview', event => event.preventDefault());
   });
   createWindow();
+  resourceTimer=setInterval(()=>{
+    if(resourcePolicy.enabled&&!experimentRunning)void suspendInactiveTabs(false).catch(error=>console.error('Tab resource manager:',error));
+  },30000);
 async function captureSmokeScreenshot(destination){
   if(!destination)return;
   fs.mkdirSync(path.dirname(destination),{recursive:true});
@@ -812,6 +871,8 @@ async function captureSmokeScreenshot(destination){
       const cpu=schedule([{arrival:0,burst:5},{arrival:1,burst:2}],'rr',2);
       const memory=replacePages([1,2,1,3],2,'lru');
       if(cpu.results.length!==2 || memory.faults!==3)throw Error('OS algorithm smoke assertion failed');
+      const graph=analyzeDependencies(tab.capture.list());
+      if(!graph||!Array.isArray(graph.nodes))throw Error('Network dependency graph unavailable');
       const metrics=sanitizeMetrics(app.getAppMetrics());
       if(!metrics.length)throw Error('Could not read Electron process metrics');
       console.log('LAYER_ONE_SMOKE_PASS: browser, CDP experiments, scheduling, memory and process metrics');
