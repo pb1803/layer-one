@@ -7,6 +7,14 @@
 
 Layer One uses Chromium for real desktop browsing and adds original Computer Science exploration features.
 
+### Verification and source links
+
+- [Complete low-level engineering architecture](https://github.com/pb1803/layer-one/blob/main/docs/LOW_LEVEL_ENGINEERING.md)
+- [CI unit, native C++ and Electron smoke checks](https://github.com/pb1803/layer-one/actions/workflows/ci.yml)
+- [Public project showcase](https://layer-one-showcase.vercel.app)
+
+The C++ engine is loopback-only, request dependency rankings are diagnostic hypotheses, and tab suspension remains explicitly opt-in. See source code and README for limitations.
+
 ### New low-level components
 
 - Real compiled C++17 raw TCP HTTP/1.1 engine for **local loopback benchmarks**, including chunked response framing and timeouts; packaged with Windows desktop builds.

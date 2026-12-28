@@ -6,6 +6,7 @@ The GitHub Actions suite runs Node unit tests, a strict TypeScript/Vite build, a
 
 ```bash
 npm install
+npm run native:build
 npm run check
 # Linux with Xvfb:
 xvfb-run -a npm run smoke:desktop
