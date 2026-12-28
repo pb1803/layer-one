@@ -45,11 +45,11 @@ test('C++ engine rejects ambiguous response framing and malformed chunk headers'
  const server=net.createServer(sock=>{
   sock.once('data',chunk=>{
    if(chunk.toString().includes('/ambiguous')){
-    sock.end('HTTP/1.1 200 OK\\r\\nContent-Length: 3\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\n0\\r\\n\\r\\n');
+    sock.end('HTTP/1.1 200 OK\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n');
    }else if(chunk.toString().includes('/badchunk')){
-    sock.end('HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\nXG\\r\\nchunk\\r\\n0\\r\\n\\r\\n');
+    sock.end('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nXG\r\nchunk\r\n0\r\n\r\n');
    }else{
-    sock.end('HTTP/1.1 200 OK\\r\\nContent-Length: 3garbage\\r\\nConnection: close\\r\\n\\r\\nbad');
+    sock.end('HTTP/1.1 200 OK\r\nContent-Length: 3garbage\r\nConnection: close\r\n\r\nbad');
    }
   });
  });
