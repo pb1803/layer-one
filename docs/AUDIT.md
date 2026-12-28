@@ -27,6 +27,16 @@ This is an audit of the existing project, **not a new implementation**. "Impleme
 - [x] **Expanded algorithm correctness:** Independent FCFS/FIFO references and multi-seed property checks, rather than relying only on a handful of handpicked examples.
 - [x] **Reproducible evaluation scripts:** `evals/run.cjs` writes raw JSON and Markdown with workload seed, hardware/Node details, repetitions, median/p95 and limitations. CI uploads raw evidence.
 
+## Alpha 6 systems engineering audit
+
+- [x] Added independently compiled C++17 HTTP/1.1 TCP client with bounded response parser (loopback-only).
+- [x] Added CDP request-initiator dependency graph with cycle safety and ranked diagnostic hypotheses.
+- [x] Added opt-in inactive Chromium tab view suspension and URL restoration, with audio/download/loading/form guards.
+- [x] Added original recursive-descent SQL SELECT AST parser with limited grammar and UI explanations.
+- [x] Added Linux/Windows CMake build workflow and Windows-native executable packaging.
+- [x] Added unit and desktop smoke integration tests; see [LOW_LEVEL_ENGINEERING.md](LOW_LEVEL_ENGINEERING.md).
+- [ ] Windows manual review of memory savings, tab suspension with complex sites, input preservation and performance.
+
 ## C. Evaluation verification (run 51303663638)\n\n- [x] 68 automated tests passed, 0 failed.\n- [x] TypeScript/Vite production build passed.\n- [x] Native Linux/Xvfb Electron smoke passed.\n- [x] 24 deterministic OS benchmark cases and 3 independent SQLite indexed/unindexed trials completed; full raw data available in [CI artifact](https://github.com/pb1803/layer-one/actions/runs/51303663638/artifacts/17649257850).\n- [x] Results and limitations documented in [evals/VERIFIED_RESULTS.md](../evals/VERIFIED_RESULTS.md).\n\n## D. Remaining validation gaps (not hidden)
 
 - [ ] Manual Windows website/DPI/navigation/installer checks on varied hardware. An earlier user test showed substantial latency on complex sites compared with Chrome.
