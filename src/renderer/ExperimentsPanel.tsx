@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import {NativeProbePanel,type NativeState} from './SystemsPanels';
 import { Activity, ArrowDown, ArrowUp, Beaker, Clock, FlaskConical, History, LoaderCircle, Play, ShieldAlert, Trash2, Wifi } from 'lucide-react';
 
 export type Summary = {
@@ -14,9 +15,10 @@ export type ExperimentState = {
   status:'idle'|'running'|'completed'|'error';mode:'cache'|'throttle'|null;
   profile:string|null;message:string|null;error:string|null;result:Comparison|null;
 };
-export function ExperimentsPanel({experiment,history,hasWebpage,start,clear}:{
+export function ExperimentsPanel({experiment,history,hasWebpage,start,clear,native,nativeAvailable,runNative}:{
   experiment:ExperimentState;history:Comparison[];hasWebpage:boolean;
   start:(mode:'cache'|'throttle',profile:string)=>void;clear:()=>void;
+  native:NativeState;nativeAvailable:boolean;runNative:()=>void;
 }) {
   const [mode,setMode]=useState<'cache'|'throttle'>('cache');
   const [profile,setProfile]=useState('fast3g');
@@ -26,6 +28,7 @@ export function ExperimentsPanel({experiment,history,hasWebpage,start,clear}:{
   const label=selected?.mode==='cache'?['Forced reload','Normal reload']:['Unthrottled','Throttled'];
   const fmtBytes=(n:number)=>n>=1048576?(n/1048576).toFixed(2)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
   return <div className="side-section exp-panel">
+    <NativeProbePanel state={native} available={nativeAvailable} run={runNative}/>
     <div className="lab-intro"><span className="lab-logo"><FlaskConical size={20}/></span><div><strong>Network Experiment Lab</strong><small>Two real page loads · live Chromium measurements</small></div></div>
     <div className="exp-modes">
       <button className={mode==='cache'?'selected':''} disabled={isRunning} onClick={()=>setMode('cache')}><Activity size={15}/> Cache comparison</button>

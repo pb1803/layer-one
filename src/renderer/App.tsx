@@ -3,6 +3,7 @@ import {PerformancePanel, type NavigationTiming} from './PerformancePanel';
 import {GuideCard, type GuideTopic} from './GuideCard';
 import {NetworkRequestDrawer} from './NetworkRequestDrawer';
 import {PrivacyPanel,type ProtectionState} from './PrivacyPanel';
+import {DependencyGraphPanel,type GraphResult, type NativeState,type ResourcePolicy,type ResourceRow} from './SystemsPanels';
 import {HelpCenterPanel} from './HelpCenterPanel';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {IconAction,Skeleton,Menu} from './ui/Primitives';
@@ -39,6 +40,8 @@ type BrowserState = {
   protection:ProtectionState;
   bookmarks: BookmarkRecord[]; history: VisitRecord[]; downloads: DownloadRecord[];
   network: NetworkRecord[];
+  networkGraph:GraphResult|null; nativeState:NativeState; nativeAvailable:boolean;
+  resourcePolicy:ResourcePolicy;tabResources:ResourceRow[];
   experiment: ExperimentState; experimentHistory: Comparison[];
   osMetrics: ProcessMetric[]; osLabResult: LabResult;
   sqlState: SqlState; reports: SavedReport[];
@@ -54,7 +57,7 @@ type CommandName =
   | 'start-experiment' | 'clear-experiments' | 'run-scheduler' | 'run-memory'
   | 'sql-query' | 'sql-benchmark' | 'save-report' | 'delete-report' | 'export-report'
   | 'set-preferences' | 'zoom' | 'find' | 'clear-browsing-data' | 'duplicate-tab' | 'toggle-mute' | 'get-page-details'
-  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab' | 'toggle-panel-size' | 'set-site-protection';
+  | 'reopen-closed-tab' | 'export-bookmarks' | 'import-bookmarks' | 'capture-page' | 'reorder-tab' | 'toggle-panel-size' | 'set-site-protection' | 'run-native-probe' | 'suspend-background-tabs' | 'set-tab-policy';
 interface Bridge {
   dispatch: (command: CommandName, payload?: Record<string, unknown>) => Promise<BrowserState>;
   getState: () => Promise<BrowserState>;
@@ -67,7 +70,8 @@ declare global { interface Window { layerOne: Bridge } }
 
 const empty: BrowserState = {
   tabs: [], activeId: null, panel: null, panelWidth:400,
-  protection:{domain:'',enabled:false,blocked:0,https:false,supported:false,knownRules:0},bookmarks: [], history: [], downloads: [], network: [],
+  protection:{domain:'',enabled:false,blocked:0,https:false,supported:false,knownRules:0},bookmarks: [], history: [], downloads: [], network: [],networkGraph:null,nativeState:{status:'idle',result:null,error:null},nativeAvailable:false,
+  resourcePolicy:{enabled:false,suspendedCount:0,lastResult:null},tabResources:[],
   experiment: { status:'idle', mode:null, profile:null, message:null, error:null, result:null },
   experimentHistory: [], osMetrics: [], osLabResult: null,
   sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
@@ -213,16 +217,16 @@ function SidePanel({state,command}:{state:BrowserState;command:(name:CommandName
         : state.panel==='privacy'
         ? <PrivacyPanel state={state.protection} onToggle={enabled=>command('set-site-protection',{enabled})} reload={()=>command('reload')}/>
         : state.panel==='network'
-        ? <NetworkPanel items={state.network} activeUrl={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/>
+        ? <><DependencyGraphPanel graph={state.networkGraph}/><NetworkPanel items={state.network} activeUrl={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} clear={()=>command('clear-network')}/></>
         : state.panel==='performance'
         ? <PerformancePanel timing={state.tabs.find(t=>t.id===state.activeId)?.timing||null} url={state.tabs.find(t=>t.id===state.activeId)?.url||''} loading={Boolean(state.tabs.find(t=>t.id===state.activeId)?.loading)} reload={()=>command('reload')}/>
         : state.panel==='experiments'
-        ? <ExperimentsPanel experiment={state.experiment} history={state.experimentHistory}
+        ? <ExperimentsPanel native={state.nativeState} nativeAvailable={state.nativeAvailable} runNative={()=>command('run-native-probe')} experiment={state.experiment} history={state.experimentHistory}
             hasWebpage={Boolean(state.tabs.find(tab=>tab.id===state.activeId && /^https?:\/\//.test(tab.url)))}
             start={(mode,profile)=>command('start-experiment',{mode,profile})}
             clear={()=>command('clear-experiments')}/>
         : state.panel==='os'
-        ? <OsPanel metrics={state.osMetrics} result={state.osLabResult}
+        ? <OsPanel resources={state.tabResources} policy={state.resourcePolicy} onPolicy={enabled=>command('set-tab-policy',{enabled})} suspend={()=>command('suspend-background-tabs')} metrics={state.osMetrics} result={state.osLabResult}
             runScheduler={(jobs,algorithm,quantum)=>command('run-scheduler',{jobs,algorithm,quantum})}
             runMemory={(references,frames,algorithm)=>command('run-memory',{references,frames,algorithm})}/>
         : state.panel==='sql'

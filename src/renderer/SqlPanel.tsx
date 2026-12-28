@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Skeleton} from './ui/Primitives';
 import {Database,Play,BarChart3,Save} from 'lucide-react';
-export type SqlResult={columns:string[];rows:(string|number|null)[][];limited:boolean;plan:(string|number|null)[][];sql:string;durationMs:number;tokenCount:number};
+export type SqlResult={columns:string[];rows:(string|number|null)[][];limited:boolean;plan:(string|number|null)[][];sql:string;durationMs:number;tokenCount:number;ast?:{tables:string[];joins:number;hasFilter:boolean;hasGrouping:boolean;hasOrdering:boolean;limit:number|null;explanation:string}};
 export type Benchmark={query:string;rows:number;before:{medianMs:number;count:number;plan:string[][]};after:{medianMs:number;count:number;plan:string[][]};ratio:number|null;note:string};
 export type SqlState={status:string;queryResult:SqlResult|null;benchmark:Benchmark|null;error:string|null};
 const templates=[
@@ -31,6 +31,7 @@ export function SqlPanel({state,run,benchmark,save}:{state:SqlState;run:(sql:str
    <div className="section-label">Query result · {result.durationMs} ms · {result.tokenCount} tokens</div>
    <div className="sql-results-scroll"><table className="sim-table"><thead><tr>{result.columns.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{result.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{String(cell??'NULL')}</td>)}</tr>)}</tbody></table></div>
    {result.limited&&<p className="exp-footnote">Output capped at 200 rows.</p>}
+   {result.ast&&<div className="systems-info"><strong>Our SQL AST parser:</strong> {result.ast.explanation}</div>}
    <strong className="small-heading">SQLite query plan</strong>
    <p className="sql-plan-hint">SCAN means SQLite reads rows from a table. SEARCH USING INDEX means an index helps locate matching rows.</p>
    <div className="query-plan">{result.plan.map((node,i)=><div key={i}>{String(node[3]??node.join(' '))}</div>)}</div>

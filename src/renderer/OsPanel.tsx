@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import {TabResourcePanel,type ResourcePolicy,type ResourceRow} from './SystemsPanels';
 import {Skeleton} from './ui/Primitives';
 import { Activity, Cpu, HardDrive, Layers, Play, Rows3, Settings2 } from 'lucide-react';
 
@@ -42,8 +43,9 @@ function MetricTrend({values,label,unit}: {values:number[];label:string;unit:str
   </div>;
 }
 const labels:Record<string,string>={fcfs:'First-Come, First-Served',sjf:'Shortest Job First',srtf:'Shortest Remaining Time First',rr:'Round Robin',priority:'Non-preemptive priority'};
-export function OsPanel({metrics,result,runScheduler,runMemory}:{
+export function OsPanel({metrics,result,runScheduler,runMemory,resources,policy,onPolicy,suspend}:{
   metrics:ProcessMetric[];result:LabResult;
+  resources:ResourceRow[];policy:ResourcePolicy;onPolicy:(enabled:boolean)=>void;suspend:()=>void;
   runScheduler:(jobs:{arrival:number;burst:number;priority:number}[],algorithm:string,quantum:number)=>void;
   runMemory:(references:number[],frames:number,algorithm:string)=>void;
 }){
@@ -68,6 +70,7 @@ export function OsPanel({metrics,result,runScheduler,runMemory}:{
   const onSchedule=()=>{try{setError(null);runScheduler(parseJobs(jobs),algorithm,quantum);}catch(e){setError(String(e));}};
   const onMemory=()=>{try{setError(null);runMemory(parsePages(pages),capacity,replacement);}catch(e){setError(String(e));}};
   return <div className="side-section os-panel">
+    <TabResourcePanel rows={resources} policy={policy} toggle={onPolicy} suspend={suspend}/>
     <div className="lab-intro"><span className="lab-logo"><Cpu size={20}/></span><div>
       <strong>Operating Systems Explorer</strong><small>Live process telemetry + simulated algorithms</small></div></div>
     <div className="os-tabs">
