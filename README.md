@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>A desktop browser for engineers:</b> browse real websites with Chromium, inspect live HTTP requests, explain page-load bottlenecks, simulate operating-system algorithms, explore SQLite query plans, and keep experiment reports in one local workspace.
+  <b>A desktop browser for engineers:</b> Chromium-powered browsing with an original C++ HTTP engine, request dependency graph, resource-aware tab manager, SQL AST parser, OS algorithms and local reports.
 </p>
 
 <p align="center">
@@ -38,6 +38,21 @@ Browser DevTools, CPU-scheduling visualizers and SQL query-plan utilities usuall
 | Restore closed tabs, command palette | CORS explanations and request filters | FIFO, LRU and Optimal page replacement |
 | Light/dark theme, private local profile | Cache and throttled-network A/B experiments | SQLite SELECT, EXPLAIN and index benchmarking |
 | Per-site **basic** tracker filter | Page timing: TTFB, first paint, DOM ready | Save experiments as Markdown reports |
+
+## Original low-level engineering — Alpha 6
+
+Layer One now contains **four integrated original systems components** while Chromium remains responsible for normal browsing, rendering, JavaScript and HTTPS:
+
+| Component | Implementation | In-app demonstration |
+|---|---|---|
+| **Native C++17 HTTP/1.1 engine** | Winsock/POSIX raw TCP sockets; handwritten status/header/chunked/Content-Length response framing, timeouts, bounded streaming and TTFB measurements | Network Lab → Native C++ HTTP engine → local self-test |
+| **Request dependency graph** | CDP initiator metadata → bounded graph → ranked longest-duration *hypothesis* and slow resources | Network X-Ray → expand Request dependency analyzer |
+| **Resource-aware tab manager** | Real inactive Chromium view suspension, idle tracking, safety guards and reload-on-selection restoration | OS Explorer → Real tab resource manager (opt-in) |
+| **Recursive-descent SQL AST parser** | Original SELECT expression grammar, joins/filters/grouping/ordering, allowlists and AST explanations; SQLite still executes/optimizes | SQL Laboratory → Execute SELECT and review AST + SQLite plan |
+
+**Boundaries:** The native C++ engine deliberately accepts only loopback HTTP requests, **not remote sites or TLS**. A request initiator chain is not a proven browser rendering critical path. Tab suspension is off by default and can lose webpage in-memory state. SQL support is an intentionally restricted isolated SELECT subset, not a general SQL firewall.
+
+[Detailed original systems design, code locations, tests and caveats](docs/LOW_LEVEL_ENGINEERING.md).
 
 ## Verified engineering evaluations
 

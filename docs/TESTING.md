@@ -13,6 +13,19 @@ xvfb-run -a npm run smoke:desktop
 npm run dist:win
 ```
 
+## New low-level subsystem manual QA
+
+| Feature | Action | Expected |
+|---|---|---|
+| C++ HTTP/1.1 | Network Lab → Run native self-test | `/length` 200/9 bytes; `/chunked` 200/9 bytes; `/status` 204; measured timing |
+| Dependency graph | Network X-Ray → reload website → expand graph | Initiator relationships, slow-resource ranking or honest empty state |
+| Resource-aware tabs | Open 2 static tabs, opt in, leave one inactive 2 minutes | Eligible tab can suspend; selecting reloads URL |
+| Tab safety | Edit a form or play audio in background | Manager should skip such tabs; do not rely on full unsaved-state protection |
+| SQL AST | Execute JOIN/WHERE BETWEEN/GROUP BY query | AST explanation and SQLite plan |
+| SQL rejection | Try UNION, DELETE, unknown table | Rejected safely |
+
+See [LOW_LEVEL_ENGINEERING.md](LOW_LEVEL_ENGINEERING.md).
+
 ## Manual Windows acceptance matrix
 
 | Test | How | Expected |

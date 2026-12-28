@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-alpha.6 — Original low-level systems engineering
+
+- Compiled C++17 raw-socket HTTP/1.1 local probe with POSIX and Winsock builds, bounded manual response framing, and an actual HTTP fixture integrated into Network Lab.
+- CDP request dependency reconstruction with bounded graph, cycle guards, ranked slow-resource chain and careful attribution limits.
+- Opt-in real inactive-tab resource manager with idle, audio, download, loading and edit-field safeguards; URL reload on restore.
+- Recursive-descent read-only SQL SELECT AST with expression precedence, JOINS, predicates, GROUP BY, ORDER BY and diagnostics. SQLite/WASM still executes queries.
+- New native transport and policy regression tests, Linux/Windows CMake compilation, bundled Windows native EXE, and desktop smoke coverage for suspension/restoration.
+- Detailed architecture, honest limitations, updated README, resume material and public showcase.
+
+**Honest scope:** This is not a Chromium fork, full TLS/HTTP client or a validated RAM-speedup. Native socket probing is loopback-only; tab suspension is off by default.
+
+
 ## 1.0.0-alpha.5 — Verified engineering evaluation and reliability
 
 - Fixed Network X-Ray's redirect-chain counter when CDP reuses a request ID across redirects, with an explicit regression test.

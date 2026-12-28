@@ -1,4 +1,4 @@
-# Layer One v1.0.0-alpha.5 — desktop engineering browser
+# Layer One v1.0.0-alpha.6 — desktop engineering browser
 
 **Windows x64 prerelease / resume and demo edition**
 
@@ -6,6 +6,14 @@
 **Source repository:** https://github.com/pb1803/layer-one
 
 Layer One uses Chromium for real desktop browsing and adds original Computer Science exploration features.
+
+### New low-level components
+
+- Real compiled C++17 raw TCP HTTP/1.1 engine for **local loopback benchmarks**, including chunked response framing and timeouts; packaged with Windows desktop builds.
+- CDP-based dependency graph with evidence-ranked, non-causal bottleneck hypotheses.
+- Opt-in real inactive-tab resource manager, guards and URL reload restoration.
+- Recursive-descent SQL SELECT AST parser and explanations alongside genuine SQLite plans.
+- Extended unit/native/Linux desktop checks; more honest architecture documentation.
 
 ### Highlights
 

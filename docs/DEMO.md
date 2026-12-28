@@ -27,7 +27,11 @@ SELECT id, name, salary FROM employees ORDER BY salary DESC LIMIT 10;
 
 **Network:** Open `https://www.imdb.com` with X-Ray recording and reload. Inspect a successful request; if the live site is slow, use the local smoke test or a simpler site such as `https://example.com`.
 
-### Interview questions
+### Extended demonstration: original systems engineering
+
+For an extra two minutes, run **Network Lab → Native C++ HTTP self-test** and explain socket framing and loopback-only restrictions. Expand the **Request dependency analyzer** after an IMDb reload, explaining CDP initiators and why the chain is only a hypothesis. In **OS Explorer**, show the separate real tab suspension policy (off by default), then run SQL with an AST explanation. The full implementation is documented in [LOW_LEVEL_ENGINEERING.md](LOW_LEVEL_ENGINEERING.md).
+
+## Interview questions
 
 **Did you implement Chromium?** No. Electron embeds Chromium; we built the shell, URL scanner, analysis pipeline, experiments, algorithms and SQLite-backed workspace.
 

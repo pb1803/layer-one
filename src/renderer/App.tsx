@@ -77,7 +77,7 @@ const empty: BrowserState = {
   sqlState:{status:'ready',queryResult:null,benchmark:null,error:null},reports:[],
   preferences:{theme:'light',searchEngine:'google',restoreTabs:true,showBookmarksBar:false,showEngineeringRail:true,compactTabs:false,zoomFactor:1},
   findState:{visible:false,query:'',matches:0,active:0},currentDownload:null,
-  browserInfo:{version:'1.0.0-alpha.4',engine:'Chromium',electron:'Electron'},recentlyClosedCount:0
+  browserInfo:{version:'1.0.0-alpha.6',engine:'Chromium',electron:'Electron'},recentlyClosedCount:0
 };
 function formatBytes(n: number) {
   return n >= 1024 * 1024 ? (n / 1048576).toFixed(1) + ' MB'
@@ -381,7 +381,7 @@ export default function App() {
        </div>)}
       </div>
       <IconAction className="add-tab" label="New tab · Ctrl T" onClick={()=>run('new-tab')}><Plus size={18}/></IconAction>
-      <div className="chrome-right"><span className="release-pill">ALPHA 5</span>
+      <div className="chrome-right"><span className="release-pill">ALPHA 6</span>
        <IconAction label="Quick commands · Ctrl K" onClick={()=>setPaletteOpen(true)}><Command size={18}/></IconAction>
       </div>
      </div>
