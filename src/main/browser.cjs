@@ -875,7 +875,19 @@ async function captureSmokeScreenshot(destination){
       if(!graph||!Array.isArray(graph.nodes))throw Error('Network dependency graph unavailable');
       const metrics=sanitizeMetrics(app.getAppMetrics());
       if(!metrics.length)throw Error('Could not read Electron process metrics');
-      console.log('LAYER_ONE_SMOKE_PASS: browser, CDP experiments, scheduling, memory and process metrics');
+      const native=await runNativeExperiment();
+      if(native.status!=='passed'||native.results.length!==3)throw Error('Native C++ transport integration failed');
+      setPanel(null);
+      await configureInspection();
+      createTab();
+      tab.lastActiveAt=Date.now()-(IDLE_MS+30000);
+      const suspended=await suspendInactiveTabs(false);
+      if(suspended.suspended<1||!tab.suspended||tab.view)throw Error('Background tab resource manager did not suspend an idle tab');
+      activateTab(tab.id);
+      const restoredDeadline=Date.now()+10000;
+      while(!tab.view&&Date.now()<restoredDeadline)await new Promise(r=>setTimeout(r,50));
+      if(tab.suspended||!tab.view)throw Error('Suspended tab URL did not restore');
+      console.log('LAYER_ONE_SMOKE_PASS: browser, CDP, native C++ HTTP, dependency graph, safe tab suspension, SQL and OS');
       app.exit(0);
     } catch(error) {
       console.error('LAYER_ONE_SMOKE_FAIL:',error);
