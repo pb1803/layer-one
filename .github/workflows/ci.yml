@@ -17,6 +17,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - name: Build native C++ HTTP/1.1 engine (POSIX)
+        run: |
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build --config Release
       - run: npm test
       - run: npm run build
       - name: Controlled OS and SQLite evaluations

@@ -13,7 +13,8 @@
     "dist:win": "npm run icon && electron-builder --win nsis portable --x64 --publish never",
     "dist:dir": "electron-builder --dir --publish never",
     "icon": "node scripts/generate-icons.cjs",
-    "eval": "node evals/run.cjs --out evals/results/latest.json"
+    "eval": "node evals/run.cjs --out evals/results/latest.json",
+    "native:build": "cmake -S native -B native/build && cmake --build native/build --config Release"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
