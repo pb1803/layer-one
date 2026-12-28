@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cerrno>
+#include <cctype>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -127,7 +128,7 @@ static Reply request(const Target &dest){
  if(space==std::string::npos||space+4>headers.size())throw std::runtime_error("Malformed status line");
  int status=0;
  try{status=std::stoi(headers.substr(space+1,3));}catch(...){throw std::runtime_error("Malformed HTTP status");}
- if(status<100||status>599)throw std::runtime_error("Invalid HTTP status");
+ if(status<100||status>599||!std::all_of(headers.begin()+space+1,headers.begin()+space+4,[](unsigned char c){return std::isdigit(c)!=0;}))throw std::runtime_error("Invalid HTTP status");
  std::map<std::string,std::string> fields;
  size_t i=firstLineEnd+2;
  while(i<headers.size()){
@@ -146,7 +147,9 @@ static Reply request(const Target &dest){
  size_t bodyBytes=0;
  size_t contentLength=0;
  const bool hasLength=fields.count("content-length")>0;
+ if(chunked&&hasLength)throw std::runtime_error("Ambiguous Content-Length plus Transfer-Encoding framing");
  if(hasLength){
+  if(fields["content-length"].empty()||!std::all_of(fields["content-length"].begin(),fields["content-length"].end(),[](unsigned char c){return std::isdigit(c)!=0;}))throw std::runtime_error("Invalid Content-Length");
   try{contentLength=std::stoull(fields["content-length"]);}catch(...){throw std::runtime_error("Invalid Content-Length");}
   if(contentLength>MAX_BODY)throw std::runtime_error("Body exceeds 2 MiB safety limit");
  }
@@ -164,8 +167,10 @@ static Reply request(const Target &dest){
    while(line==std::string::npos){if(!more())throw std::runtime_error("Truncated chunk header");line=body.find("\r\n",cursor);}
    std::string sizeStr=body.substr(cursor,line-cursor);
    if(sizeStr.size()>16)throw std::runtime_error("Chunk size too long");
+   const std::string hex=trim(sizeStr.substr(0,sizeStr.find(';')));
+   if(hex.empty()||!std::all_of(hex.begin(),hex.end(),[](unsigned char c){return std::isxdigit(c)!=0;}))throw std::runtime_error("Invalid chunk length");
    size_t chunkSize=0;
-   try{chunkSize=std::stoull(sizeStr.substr(0,sizeStr.find(';')),nullptr,16);}catch(...){throw std::runtime_error("Invalid chunk length");}
+   try{chunkSize=std::stoull(hex,nullptr,16);}catch(...){throw std::runtime_error("Invalid chunk length");}
    cursor=line+2;
    if(chunkSize==0){while(body.size()<cursor+2){if(!more())throw std::runtime_error("Truncated terminal chunk");}break;}
    if(bodyBytes+chunkSize>MAX_BODY)throw std::runtime_error("Body exceeds 2 MiB");

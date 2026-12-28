@@ -37,3 +37,27 @@ test('C++ engine handles error HTTP status and rejects incomplete responses',asy
   await assert.rejects(()=>probe(executable,'http://127.0.0.1:'+port+'/broken'),/Truncated/);
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test('C++ engine rejects ambiguous response framing and malformed chunk headers',async t=>{
+ const exe=binary();
+ if(!exe){t.skip('Native engine not compiled');return;}
+ const net=require('node:net');
+ const server=net.createServer(sock=>{
+  sock.once('data',chunk=>{
+   if(chunk.toString().includes('/ambiguous')){
+    sock.end('HTTP/1.1 200 OK\\r\\nContent-Length: 3\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\n0\\r\\n\\r\\n');
+   }else if(chunk.toString().includes('/badchunk')){
+    sock.end('HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\nXG\\r\\nchunk\\r\\n0\\r\\n\\r\\n');
+   }else{
+    sock.end('HTTP/1.1 200 OK\\r\\nContent-Length: 3garbage\\r\\nConnection: close\\r\\n\\r\\nbad');
+   }
+  });
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ try{
+  const base='http://127.0.0.1:'+server.address().port;
+  await assert.rejects(()=>probe(exe,base+'/ambiguous'),/Ambiguous/);
+  await assert.rejects(()=>probe(exe,base+'/badchunk'),/chunk length/);
+  await assert.rejects(()=>probe(exe,base+'/badlength'),/Content-Length/);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});
