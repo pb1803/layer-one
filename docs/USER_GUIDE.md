@@ -87,6 +87,10 @@ Unlike Network X-Ray, Page Performance measures **navigation milestones** withou
 
 For example, if **TTFB = 1.08 s**, **first paint = 3.52 s**, and **DOM ready = 15.51 s**, the server responds early and there is substantially more work afterward. That points toward assets, scripts or rendering, but does not by itself prove where the browser is slow.
 
+### The request dependency graph
+
+Expand **Request dependency analyzer** in Network X-Ray after reloading a site. Layer One builds a graph from CDP initiator metadata, ranks a likely slow chain and shows the slowest resources. Edges are observed or inferred; the chain is a **hypothesis**, not a proven critical rendering path.
+
 ## D. Network Lab — real controlled comparisons
 
 **Cache comparison** reloads the active webpage twice: once bypassing its normal cache, then once with ordinary caching. Check transferred bytes, request count and load duration. Smaller transfer generally indicates more cache reuse; results are not guaranteed.
@@ -103,9 +107,15 @@ The numbers:
 
 **Warning:** Experiments intentionally reload the site twice. Finish editing unsaved forms first. Try a simple static website first, rather than an account page.
 
+### Independent native C++ transport lab
+
+Inside Network Lab, run **Native C++ HTTP self-test**. The browser starts an ephemeral local server and our compiled C++ socket engine measures fixed-length, chunked and 204 responses. It uses actual POSIX/Winsock TCP and reports TTFB and total time. It deliberately accepts only `http://127.0.0.1` fixture URLs; it does not navigate real sites or implement HTTPS.
+
 ## E. OS Explorer — live processes versus simulations
 
 **Processes** is genuine telemetry collected from Electron/Chromium. It lists process IDs (PIDs), process types such as Browser / Tab / GPU, CPU usage and working-set memory. Working-set totals can double-count shared pages; the CPU metrics are interval samples.
+
+**Real tab resource manager** is a separate capability: it can suspend eligible inactive Chromium views and reload their URLs on activation. It is **off by default** and may lose in-memory website state, so avoid enabling it while editing important work.
 
 **Scheduling** is a *simulator we implemented*, not the real Windows scheduling algorithm.
 
@@ -151,6 +161,8 @@ FROM employees e
 JOIN departments d ON e.department_id = d.id
 GROUP BY d.name;
 ```
+
+**Original AST parser:** Before SQLite executes a supported SELECT, our recursive-descent parser constructs an abstract syntax tree and explains tables, joins, filters, grouping and sorting. The SQL lab then shows the actual SQLite query plan. Unsupported syntax is intentionally rejected.
 
 **Query plan:** The SQLite optimizer reports `SCAN` if it needs to read table rows and `SEARCH ... USING INDEX` when it can use an index. The execution engine is SQLite; Layer One includes its own basic SQL lexer and read-only query gate.
 

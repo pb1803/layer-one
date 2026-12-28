@@ -14,7 +14,7 @@ export const MODULE_GUIDES:Record<GuideTopic,ModuleGuide>={
   warning:'This is not Brave Shields, complete fingerprinting protection, full content filtering or a comprehensive security product.'
  },
  network:{
-  purpose:'See the real HTTP requests sent by this browser tab. A webpage is made of many separate files and API calls.',
+  purpose:'Inspect the real HTTP requests from this tab and reconstruct approximate initiator relationships using a bounded dependency graph.',
   steps:['Open a website and keep Network X-Ray open. Reload once to capture its initial requests.','Click any request row to open its details drawer. Check the URL, method, status, duration, size and safe response headers.','Use Fetch/XHR for APIs, Images for photos, Errors for failed requests and CORS for automatic OPTIONS preflight checks.'],
   glossary:[
    {word:'GET / POST',meaning:'GET retrieves a resource; POST normally submits data, often to an API.'},
@@ -39,7 +39,7 @@ export const MODULE_GUIDES:Record<GuideTopic,ModuleGuide>={
   ],warning:'A long page-load event does not necessarily mean the site was unusable for that entire time.'
  },
  experiments:{
-  purpose:'Compare two real page loads under different cache or simulated network conditions.',
+  purpose:'Compare actual Chromium loads, or run an independently compiled C++17 loopback HTTP transport test.',
   steps:['Open a website and select Cache comparison or Network profiles.','Run the experiment. The website reloads twice automatically; avoid interacting with it during measurement.','Compare milliseconds, transferred bytes, cache hits and errors. Repeat once because web content varies.'],
   glossary:[
    {word:'Forced reload',meaning:'Requests resources without relying on normal HTTP cache reuse.'},
@@ -49,7 +49,7 @@ export const MODULE_GUIDES:Record<GuideTopic,ModuleGuide>={
   ],warning:'This intentionally reloads the active page. Save your form data before running.'
  },
  os:{
-  purpose:'Inspect Layer One’s real Chromium processes, then experiment with your own scheduling and memory algorithms.',
+  purpose:'Inspect Chromium processes, optionally suspend idle tabs, and separately simulate CPU scheduling and paging.',
   steps:['Processes: read CPU usage, process IDs and working-set memory. These are real Electron measurements.','Scheduling: switch tabs, use the sample arrival/burst/priority rows, select Round Robin and run. Inspect the Gantt chart and waiting times.','Memory: run FIFO, LRU or Optimal on the page-reference string. Compare page faults and hits.'],
   glossary:[
    {word:'Process / PID',meaning:'A real operating-system process and its identifier.'},
@@ -61,7 +61,7 @@ export const MODULE_GUIDES:Record<GuideTopic,ModuleGuide>={
   ],warning:'Process telemetry is live. Scheduler and page-replacement results are educational simulations, not your actual Windows scheduler.'
  },
  sql:{
-  purpose:'Execute safe read-only SQL against a local demo database containing 12,000 employees and five departments.',
+  purpose:'Parse SELECT into an original abstract syntax tree, then execute it using an isolated SQLite/WASM demo database.',
   steps:['Choose Join to load an example SELECT; press Execute SQL and inspect the returned rows.','Read the SQLite query plan below the result: SCAN usually reads many rows; SEARCH ... USING INDEX indicates index-assisted access.','Run the index benchmark and compare real indexed and unindexed timings. Save findings to Workspace.'],
   glossary:[
    {word:'SELECT',meaning:'Fetches rows from the demo database without changing it.'},
