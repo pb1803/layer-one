@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Activity,ArrowDown,ArrowRight,CheckCircle2,Cpu,GitBranch,LoaderCircle,Play,ShieldAlert,Terminal} from 'lucide-react';
+import {ArrowDown,CheckCircle2,Cpu,GitBranch,LoaderCircle,Play,Terminal} from 'lucide-react';
 export type GraphResult={nodes:{id:string;host:string;type:string;durationMs:number|null;depth:number}[];edges:{from:string;to:string;confidence:string}[];rootCount:number;edgeCount:number;chainDurationMs:number;likelyChain:{id:string;host:string;type:string;durationMs:number|null}[];slowest:{host:string;type:string;durationMs:number|null}[];note:string};
 export type NativeResult={engine:string;scope:string;status:string;note:string;results:{endpoint:string;status:number;bytes:number;firstByteMs:number;totalMs:number;chunked:boolean;wallMs:number}[]};
 export type NativeState={status:string;result:NativeResult|null;error:string|null};
